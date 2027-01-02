@@ -306,12 +306,5 @@ export function OpenTaskRow({ onPress, ...place }: Place & { onPress: () => void
 /** For a person who has not connected an AI app: what the view is for, and one button. */
 export function ConnectButton({ onPress }: { onPress: () => void }) {
     const t = useMessages().agentWork;
-    return (
-        <Button
-            variant="primary"
-            title={t.introButton}
-            accessibilityRole="link"
-            onPress={onPress}
-        />
-    );
+    return <Button variant="primary" title={t.introButton} onPress={onPress} />;
 }

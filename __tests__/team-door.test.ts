@@ -129,3 +129,25 @@ test("an invitation: what it is for, taken, or over", async () => {
     expect(await over.door.invitation("abc")).toBeNull();
     expect(await over.door.accept(invitation)).toBeNull();
 });
+
+test("a new team is written in the language the app shows", async () => {
+    const sent: unknown[] = [];
+    const api = {
+        post: async (_path: string, body: unknown) => {
+            sent.push(body);
+            return { teamDetails: { teamId: "t1" } };
+        },
+    } as never;
+    const door = createTeamDoor(
+        api,
+        { userId: "u1", name: "Mika" },
+        () => "x7k2qp",
+        () => "ja"
+    );
+    await door.start("Mika");
+    await door.create("Mika", false);
+    expect(sent).toEqual([
+        expect.objectContaining({ language: "ja" }),
+        expect.objectContaining({ language: "ja" }),
+    ]);
+});

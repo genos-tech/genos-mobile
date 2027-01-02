@@ -267,11 +267,13 @@ export function createAppSession({ base, send }: { base: string; send: Transport
                 ...(name ? { name } : {}),
             }),
         /** After the person agreed to the terms. */
-        appleCreate: (signupToken: string, teamName: string) =>
+        /** `language`: what the app shows, for the example content of the new team. */
+        appleCreate: (signupToken: string, teamName: string, language?: string) =>
             appleAsk("create/", {
                 signup_token: signupToken,
                 accepted_terms: true,
                 team_name: teamName,
+                ...(language ? { language } : {}),
             }),
         browserStartUrl: (
             provider: Provider,

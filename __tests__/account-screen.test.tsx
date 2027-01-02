@@ -10,6 +10,9 @@ const mockGet = jest.fn();
 jest.mock("expo-router", () => ({
     Color: {},
     useRouter: () => mockRouter,
+    // The screen is in front: what it reads then is read once.
+    useFocusEffect: (effect: () => void) =>
+        jest.requireActual("react").useEffect(effect, [effect]),
     get router() {
         return mockRouter;
     },
@@ -121,4 +124,40 @@ test("the privacy policy and the terms are one tap away", async () => {
     expect(open).toHaveBeenLastCalledWith("https://genosai.dev/privacy");
     await fireEvent.press(screen.getByRole("button", { name: "Terms of Service" }));
     expect(open).toHaveBeenLastCalledWith("https://genosai.dev/terms");
+});
+
+test("the connected AI apps are named, each once, and the row opens their page", async () => {
+    mockPerson = null;
+    mockGet.mockImplementation(async (path: string) =>
+        path === "/api/v2/mcp/connections/"
+            ? {
+                  connections: [
+                      { client: { name: "Claude" } },
+                      { client: { name: "ChatGPT" } },
+                      { client: { name: "Claude" } },
+                  ],
+              }
+            : []
+    );
+    await render(<AccountScreen />);
+    await act(async () => {});
+    await fireEvent.press(screen.getByRole("button", { name: "AI apps, Claude, ChatGPT" }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith("/settings?tab=aiApps");
+});
+
+test("with none connected the row says so, and one that could not be read says nothing", async () => {
+    mockPerson = null;
+    mockGet.mockImplementation(async (path: string) =>
+        path === "/api/v2/mcp/connections/" ? { connections: [] } : []
+    );
+    const first = await render(<AccountScreen />);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "AI apps, Not connected" })).toBeOnTheScreen();
+    await first.unmount();
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockGet.mockRejectedValue(new Error("offline"));
+    await render(<AccountScreen />);
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "AI apps" })).toBeOnTheScreen();
+    spy.mockRestore();
 });

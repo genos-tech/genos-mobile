@@ -3,7 +3,7 @@
  * planned and have not confirmed, and what was picked up of their answers. The same as the web's
  * tab, from the same route.
  */
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import {
     type ComponentProps,
     type ComponentRef,
@@ -80,8 +80,8 @@ const FEW_ANSWERS = 2;
 const FEW_ROWS = 3;
 /** The bar at the top, once its large title is scrolled away. */
 const BAR = 44;
-/** Where a person without an AI app is shown how to connect one. */
-const FIRST_STEPS = "/first-steps";
+/** Where a person without an AI app connects one: the same page as from their account. */
+const AI_APPS = "/settings?tab=aiApps";
 
 type Section = "needs" | "answers" | BoardListName;
 
@@ -138,6 +138,7 @@ export function AgentWorkScreen({
     header: ReactElement;
 }) {
     const t = useMessages();
+    const router = useRouter();
     const w = t.agentWork;
     const times = useTimes();
     const now = useToday();
@@ -551,7 +552,7 @@ export function AgentWorkScreen({
                 <EmptyPlace>
                     {intro ? (
                         <Message icon="sparkles" title={w.introTitle} body={w.introBody}>
-                            <ConnectButton onPress={() => openTarget({ web: FIRST_STEPS })} />
+                            <ConnectButton onPress={() => router.push(AI_APPS)} />
                         </Message>
                     ) : quiet ? (
                         <Message icon="tray" title={t.inbox.empty.title} body={w.quiet} />

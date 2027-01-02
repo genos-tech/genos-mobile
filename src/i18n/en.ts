@@ -1428,7 +1428,6 @@ export const en = {
         github: "Continue with GitHub",
         apple: "Sign in with Apple",
         passkey: "Sign in with a passkey",
-        newHere: "New to Genos?",
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
         ended: "Your session has ended. Sign in again.",
@@ -1520,12 +1519,17 @@ export const en = {
         loading: "Loading your teams",
         /** A new person's first workspace is made without a form. */
         settingUp: "Setting up your workspace",
-        notSetUp: "Your workspace could not be set up. Create a team here instead.",
+        notSetUp: "Your workspace could not be set up. Try again.",
         invited:
             "You were invited to a team. Tap the link in the invitation email, or put it in here.",
         /** For a server that cannot say which team it was. */
         asked: "You asked to join a team. It opens here once its owner agrees.",
         checkAgain: "Check again",
+        about: "Your work organizes itself.",
+        startOwn: "Start on my own",
+        invitation: "I have an invitation",
+        back: "Back",
+        ownName: "My workspace",
     },
     /** Join a team or create one: the ways the web has too. */
     joinTeam: {
@@ -1560,6 +1564,8 @@ export const en = {
         settings: "Settings",
         signOut: "Sign out",
         team: "Team",
+        aiApps: "AI apps",
+        noAiApps: "Not connected",
         support: {
             row: "Contact support",
             noMail: "This iPhone has no mail app set up. Write to this address.",

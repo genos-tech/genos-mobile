@@ -34,8 +34,8 @@ export const agentWorkFr: Strings<typeof agentWorkEn> = {
     loadFailedBody: "Genos n’a pas répondu. Rien n’est perdu.",
     offlineBody: "Vous êtes hors ligne. Tout s’affichera ici une fois la connexion rétablie.",
     offline: "Hors ligne. À jour au {time}",
-    introTitle: "Voyez sur quoi Claude travaille, sans demander",
+    introTitle: "Voyez sur quoi votre app IA travaille, sans demander",
     introBody:
-        "Connectez Claude une seule fois. Utilisez-le ensuite comme d’habitude : les tâches, l’avancement et les décisions qu’il enregistre apparaissent ici.",
-    introButton: "Connecter Claude",
+        "Connectez votre app IA une seule fois. Utilisez-la ensuite comme d’habitude : les tâches, l’avancement et les décisions qu’elle enregistre apparaissent ici.",
+    introButton: "Connectez votre IA",
 };

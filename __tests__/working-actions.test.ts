@@ -54,6 +54,7 @@ features/safety/person-safety safety.unblock
 features/safety/report-screen safety.report
 features/session/sign-in server.secondStep server.passkeyRequest server.passkey server.browserStartUrl
 features/session/welcome-screen door.start
+features/teams/own-team door.start door.create
 features/tasks/comment-field tasks.comment
 features/tasks/new-milestone-screen tasks.addMilestone
 features/tasks/repeat-screen tasks.ask server.pauseRepeat server.setRepeat server.stopRepeat
