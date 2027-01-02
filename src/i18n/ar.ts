@@ -390,6 +390,7 @@ export const ar: Messages = {
                 statusMilestone: "جعل المعلم {name} {status}",
                 commented: "علّق على {name}",
                 deletedComment: "حذف تعليقًا على {name}",
+                deletedTask: "حذف المهمة {name}",
                 deletedNote: "حذف الملاحظة {name}",
                 deletedMilestone: "حذف المعلم {name}",
                 deletedTodo: "حذف المهمة {name}",
