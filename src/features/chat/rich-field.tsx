@@ -76,6 +76,8 @@ export interface RichHandle {
     color(of: "words" | "ground", name: EditorColor | null): void;
     /** Starts to name somebody, or something. */
     begin(sign: Sign): void;
+    /** Marks a part of the words, by where they stand. */
+    select(start: number, end: number): void;
     /** Puts what was chosen in place of what was typed. */
     name(part: NodePart): void;
 }
@@ -220,6 +222,7 @@ export function RichField({
     onDraft,
     onNaming,
     onFormats,
+    onSelected,
     onFocus,
     onBlur,
 }: {
@@ -239,6 +242,8 @@ export function RichField({
     /** Null when nothing is being named. */
     onNaming: (naming: Naming | null) => void;
     onFormats: (formats: Formats) => void;
+    /** Words are marked, or no longer. */
+    onSelected?: (selected: boolean) => void;
     onFocus: () => void;
     onBlur: () => void;
 }) {
@@ -320,6 +325,7 @@ export function RichField({
                 });
             },
             begin: (sign) => field.current?.startMention(sign),
+            select: (start, end) => field.current?.setSelection(start, end),
             name: (part) =>
                 field.current?.setMention(
                     part.type.startsWith("hash") ? "#" : "@",
@@ -365,6 +371,9 @@ export function RichField({
                 onDraft(next);
             }}
             onChangeState={({ nativeEvent }) => onFormats(formatsOf(nativeEvent))}
+            onChangeSelection={({ nativeEvent }) =>
+                onSelected?.(nativeEvent.start !== nativeEvent.end)
+            }
             onStartMention={(sign) => {
                 if (isSign(sign)) onNaming({ sign, query: "" });
             }}

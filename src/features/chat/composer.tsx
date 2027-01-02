@@ -276,6 +276,8 @@ export function Composer({
     const [alsoInChat, setAlsoInChat] = useState(false);
     const [formats, setFormats] = useState<Formats>(NO_FORMATS);
     const [choosing, setChoosing] = useState(false);
+    /** Words are marked in the field. */
+    const [selected, setSelected] = useState(false);
     /** The format signs are out: they wait behind "Aa" until they are asked for. */
     const [formatting, setFormatting] = useState(false);
     const [typing, setTyping] = useState(false);
@@ -519,9 +521,12 @@ export function Composer({
     useTestPress(
         "colors",
         rich
-            ? () => {
+            ? async () => {
                   focus();
                   setFormatting(true);
+                  put(COMPARED.marks!);
+                  await new Promise((done) => setTimeout(done, 600));
+                  formatted.current?.select(0, 4);
                   setChoosing(true);
               }
             : null
@@ -655,6 +660,11 @@ export function Composer({
                                     }}
                                     onNaming={setNaming}
                                     onFormats={setFormats}
+                                    onSelected={(next) => {
+                                        setSelected(next);
+                                        // The colors go with the words they were for.
+                                        if (!next) setChoosing(false);
+                                    }}
                                     onFocus={() => {
                                         focused.current = true;
                                         setTyping(true);
@@ -770,6 +780,7 @@ export function Composer({
                 <Surface>
                     <FormatBar
                         formats={formats}
+                        selected={selected}
                         choosing={choosing}
                         onToggle={(format) => formatted.current?.toggle(format)}
                         onColor={(of, color) => {

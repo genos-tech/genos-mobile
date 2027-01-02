@@ -2224,6 +2224,25 @@ test("the format signs wait behind Aa, and go again", async () => {
     expect(screen.queryByTestId("format-bar")).toBeNull();
 });
 
+test("colors are offered for marked words only, each row named", async () => {
+    await setup([message(1)]);
+    await show();
+    await fireEvent(field(), "focus");
+    await fireEvent.press(screen.getByRole("button", { name: "Formatting" }));
+    expect(screen.queryByRole("button", { name: "Colors" })).toBeNull();
+    const mark = (end: number) =>
+        act(async () =>
+            enriched.props!.onChangeSelection!({ nativeEvent: { start: 0, end, text: "" } })
+        );
+    await mark(4);
+    await fireEvent.press(screen.getByRole("button", { name: "Colors" }));
+    expect(screen.getByRole("button", { name: "Text color: Red" })).toBeOnTheScreen();
+    expect(screen.getByText("Highlight", { includeHiddenElements: true })).toBeOnTheScreen();
+    await mark(0);
+    expect(screen.queryByRole("button", { name: "Text color: Red" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Colors" })).toBeNull();
+});
+
 /** Report and block, which the server can have on or off. */
 async function withSafety(data: object, options: Parameters<typeof safetyOf>[0]) {
     const made = await safetyOf(options);

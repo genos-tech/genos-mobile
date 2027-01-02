@@ -23,6 +23,7 @@ type Props = {
     onChangeText?: (e: { nativeEvent: { value: string } }) => void;
     onChangeHtml?: (e: { nativeEvent: { value: string } }) => void;
     onChangeState?: (e: { nativeEvent: unknown }) => void;
+    onChangeSelection?: (e: { nativeEvent: { start: number; end: number; text: string } }) => void;
     onStartMention?: (indicator: string) => void;
     onChangeMention?: (e: { indicator: string; text: string }) => void;
     onEndMention?: (indicator: string) => void;
@@ -102,6 +103,8 @@ export function EnrichedTextInput(props: Props) {
                     .replace(/(<\/(p|li)>)(?![\s\S]*<\/(p|li)>)/, `${image}$1`);
                 set(inside);
             },
+            setSelection: (start: number, end: number) =>
+                props.onChangeSelection?.({ nativeEvent: { start, end, text: "" } }),
             toggleBold: note("bold"),
             toggleItalic: note("italic"),
             toggleUnderline: note("underline"),
