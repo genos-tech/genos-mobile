@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupHi: Strings<typeof todoSetupEn> = {
-    more: "टैग और दोहराए जाने वाले टू-डू",
     editTags: "टैग संपादित करें",
     repeating: "दोहराए जाने वाले टू-डू",
     offline: "आप ऑफ़लाइन हैं। कुछ नहीं बदला",
@@ -30,7 +29,6 @@ export const todoSetupHi: Strings<typeof todoSetupEn> = {
         new: "नया दोहराया जाने वाला टू-डू",
         edit: "दोहराया जाने वाला टू-डू संपादित करें",
         words: "टू-डू",
-        repeat: "दोहराना",
         every: "हर",
         more: "एक और",
         fewer: "एक कम",
@@ -39,6 +37,7 @@ export const todoSetupHi: Strings<typeof todoSetupEn> = {
         never: "कभी नहीं",
         onDay: "किसी तारीख को",
         after: "इतनी बार के बाद",
+        count: "कितनी बार",
         lastDay: "आखिरी दिन",
         add: "जोड़ें",
         paused: "रुका हुआ",
@@ -46,8 +45,6 @@ export const todoSetupHi: Strings<typeof todoSetupEn> = {
         ended: "समाप्त",
         next: "अगला: {day}",
         first: "पहला: आज",
-        delete: "दोहराया जाने वाला टू-डू हटाएँ",
-        deleteTitle: "यह दोहराया जाने वाला टू-डू हटाएँ?",
         deleteBody: "पहले से जुड़े टू-डू बने रहेंगे।",
         gone: "यह दोहराया जाने वाला टू-डू हटा दिया गया है।",
         daily: "रोज़ाना",

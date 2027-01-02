@@ -15,7 +15,7 @@ import { Avatar } from "@/components/avatar";
 import { CardRow, type Place } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useOnline } from "@/features/chats/use-chats";
-import { useDataState } from "@/features/data/data";
+import { sendHeldAnswers, useDataState } from "@/features/data/data";
 import { useHuddlesOn } from "@/features/huddle/huddle";
 import { openPersonUnder } from "@/features/people/open-person";
 import { PresenceRow } from "@/features/people/presence-row";
@@ -87,7 +87,7 @@ export function AccountScreen() {
                 style: "destructive",
                 onPress: () => {
                     setLeaving(true);
-                    void session.signOut();
+                    void sendHeldAnswers().finally(() => session.signOut());
                 },
             },
         ]);

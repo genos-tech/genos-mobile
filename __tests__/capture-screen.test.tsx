@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import * as Haptics from "expo-haptics";
 import { StyleSheet } from "react-native";
 
-import { CaptureScreen } from "@/features/capture/capture-screen";
+import { CaptureScreen, type ForTodo } from "@/features/capture/capture-screen";
 import { type DataState, useDataState } from "@/features/data/data";
 import { GenosLine } from "@/features/navigation/genos-line";
 import { dateOf } from "@/i18n/time";
@@ -50,6 +50,9 @@ jest.mock("@/platform/simulator-check", () => ({
 jest.mock("@/platform/system", () => ({ __esModule: true, hasTabBarAccessory: true }));
 jest.mock("@/features/data/data", () => ({ useDataState: jest.fn(), retryData: jest.fn() }));
 jest.mock("@/features/chats/use-chats", () => ({ useIsOffline: () => mockOffline }));
+jest.mock("@/features/todos/use-todos", () => ({
+    useTodos: () => ({ tags: [{ id: 5, name: "Shop", color: null }] }),
+}));
 
 const running: { stop(): void }[] = [];
 beforeEach(() => {
@@ -60,13 +63,16 @@ beforeEach(() => {
 });
 afterEach(() => running.splice(0).forEach((one) => one.stop()));
 
-async function open(before?: (made: Awaited<ReturnType<typeof testCapture>>) => unknown) {
+async function open(
+    before?: (made: Awaited<ReturnType<typeof testCapture>>) => unknown,
+    forTodo?: ForTodo
+) {
     const made = await testCapture();
     running.push(made.capture);
     const state = { status: "ready", data: { capture: made.capture } } as unknown as DataState;
     jest.mocked(useDataState).mockReturnValue(state);
     await before?.(made);
-    const view = await render(<CaptureScreen />);
+    const view = await render(<CaptureScreen forTodo={forTodo} />);
     return { ...made, view };
 }
 const field = () => screen.getByLabelText("Quick capture");
@@ -329,4 +335,67 @@ test("the device's store did not open", async () => {
     jest.mocked(useDataState).mockReturnValue({ status: "failed" });
     await render(<CaptureScreen />);
     expect(button("Try again")).toBeOnTheScreen();
+});
+
+test("from the + of the To-Do list it saves a to-do and stays for the next one", async () => {
+    const { sent } = await open(undefined, { tagId: null });
+    await type("Call the print shop");
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(await screen.findByText(/^Saved to To-Do for/)).toBeOnTheScreen();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(field().props.value).toBe("");
+    await type("Book the room");
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(sent).toHaveLength(2));
+});
+
+test("the next to-do is typed while the server still has the last one", async () => {
+    let answer = () => {};
+    const { sent } = await open(
+        // A block: a promise that is returned here would be waited for.
+        ({ link }) => {
+            link.wait = new Promise<void>((done) => (answer = done));
+        },
+        { tagId: 5 }
+    );
+    await type("Call the print shop");
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(field().props.value).toBe(""));
+    await type("Book the room");
+    expect(field().props.value).toBe("Book the room");
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(field().props.value).toBe(""));
+    await act(async () => answer());
+    await waitFor(() => expect(sent.map((one) => one.text).sort()).toHaveLength(2));
+    expect(sent.map((one) => one.tagId)).toEqual([5, 5]);
+});
+
+test("with one tag shown on the list it gets that tag, until the tag is taken off", async () => {
+    const { sent } = await open(undefined, { tagId: 5 });
+    await type("Tagged");
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(sent[0]).toMatchObject({ kind: "todo", tagId: 5 }));
+    await fireEvent.press(button("Shop"));
+    await type("Untagged");
+    await fireEvent(field(), "submitEditing");
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.tagId ?? null).toBeNull();
+});
+
+test("a task half written becomes a to-do on the + of the list, with its words", async () => {
+    await open(({ capture }) => capture.change({ kind: "task", text: "Half written" }), {
+        tagId: null,
+    });
+    expect(field().props.value).toBe("Half written");
+    expect(screen.queryByRole("button", { name: /Project/ })).toBeNull();
+});
+
+test("a to-do and a task say who sees them", async () => {
+    await open();
+    expect(screen.getByText("Only you see it")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("Task"));
+    expect(screen.getByText("People in the project see it")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("Note"));
+    expect(screen.queryByText(/see it$/)).toBeNull();
 });

@@ -792,3 +792,20 @@ describe("writing a comment", () => {
         expect(count()).toBe(1);
     });
 });
+
+test("the list of projects says how much is open and late in each, when the server can", async () => {
+    const server = new FakeTaskServer();
+    const { tasks } = await testTasks(server);
+    server.counts = [{ projectId: server.projects[0]!.projectId, open: 5, late: 1 }];
+    await tasks.refresh("projects");
+    expect(tasks.get("projects").value?.[0]).toMatchObject({ open: 5, late: 1 });
+});
+
+test("with an older server the projects are listed without the counts", async () => {
+    const server = new FakeTaskServer();
+    server.counts = null;
+    const { tasks } = await testTasks(server);
+    await tasks.refresh("projects");
+    expect(tasks.get("projects").value?.length).toBeGreaterThan(0);
+    expect(tasks.get("projects").value?.[0]).not.toHaveProperty("open");
+});

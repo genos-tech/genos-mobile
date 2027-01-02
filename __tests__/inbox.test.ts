@@ -995,3 +995,37 @@ test("one made new again right after mark all stays new on the server", async ()
         jest.useRealTimers();
     }
 });
+
+test("an answer given with time to take it back is not sent before, and can be", async () => {
+    jest.useFakeTimers();
+    const { inbox, server } = await testInbox(full());
+    await inbox.onConnected();
+    server.calls = [];
+    await inbox.answer("question:1", { choice: "80 mm" }, 5000);
+    expect(request(inbox, "question:1")).toMatchObject({
+        waiting: { do: "answer", choice: "80 mm" },
+        undoable: true,
+    });
+    expect(server.calls).toEqual([]);
+    await inbox.takeAnswerBack("question:1");
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(request(inbox, "question:1")).toMatchObject({ waiting: null, undoable: false });
+    expect(server.calls).toEqual([]);
+
+    await inbox.answer("question:1", { choice: "58 mm" }, 5000);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(request(inbox, "question:1")!.result).toEqual({ is: "answered", answer: "58 mm" });
+});
+
+test("a held answer goes when the app is left, and after a restart", async () => {
+    const { inbox, open } = await testInbox(full());
+    await inbox.onConnected();
+    await inbox.answer("question:1", { choice: "80 mm" }, 60_000);
+    // Nothing else is asked for: a sign-out waits for this alone.
+    await inbox.releaseAnswers();
+    expect(request(inbox, "question:1")!.result).toEqual({ is: "answered", answer: "80 mm" });
+
+    inbox.stop();
+    const next = await open();
+    expect(next.get().requests.some((one) => one.undoable)).toBe(false);
+});

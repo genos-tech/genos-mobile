@@ -24,6 +24,10 @@ export const hi: Messages = {
         notes: "नोट्स",
     },
     capture: {
+        seenBy: {
+            todo: "इसे सिर्फ़ आप देखते हैं",
+            task: "प्रोजेक्ट के लोग इसे देखते हैं",
+        },
         open: "झटपट लिखें",
         title: "झटपट लिखें",
         placeholder: "आप क्या याद रखना चाहते हैं?",
@@ -326,6 +330,8 @@ export const hi: Messages = {
             body: "Genos से जवाब नहीं मिला। कुछ भी खोया नहीं है।",
         },
         question: {
+            other: "दूसरा जवाब…",
+            undo: "पूर्ववत करें",
             own: "आपके AI ऐप का सवाल",
             from: "{name} का सवाल",
             recommended: "सुझाया गया",
@@ -764,6 +770,8 @@ export const hi: Messages = {
         },
     },
     tasks: {
+        openCount: "खुले: {n}",
+        lateCount: "देरी से: {n}",
         allDetails: "सारी जानकारी",
         statusWords: {
             Open: "ओपन",
@@ -1028,9 +1036,6 @@ export const hi: Messages = {
         allTags: "सभी टैग",
         noneWithTag: "यहाँ कोई टू-डू नहीं",
         add: "टू-डू जोड़ें",
-        newWords: "नया टू-डू",
-        closeAdd: "हो गया",
-        addIt: "जोड़ें",
         fromChat: "चैट से",
         clearTag: "सभी टू-डू फिर दिखाएँ",
         done: "पूरा हुआ: {title}",
@@ -1081,6 +1086,13 @@ export const hi: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "फ़ैसले",
+            empty: "अभी कोई फ़ैसला नहीं",
+            emptyBody: "आप और आपके AI ऐप जो तय करते हैं, वह यहाँ दिखता है।",
+            replaced: "बाद में बदला गया",
+            old: "पिछली बार का",
+        },
         browse: "ब्राउज़ करें",
         sections: {
             mine: "मेरे नोट",
@@ -1726,7 +1738,7 @@ export const hi: Messages = {
     },
     person: {
         presence: {
-            name: "ऑनलाइन स्थिति",
+            name: "मुझे ऐसे दिखाएँ",
             offline: "ऑफलाइन",
             alwaysOffline: "हमेशा ऑफलाइन",
         },
@@ -1749,7 +1761,7 @@ export const hi: Messages = {
         edit: "संपादित करें",
     },
     status: {
-        title: "स्थिति",
+        title: "अभी का काम",
         empty: "अपनी स्थिति सेट करें…",
         emoji: "इमोजी चुनें",
         noEmoji: "कोई इमोजी नहीं",

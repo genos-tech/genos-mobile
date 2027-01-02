@@ -46,6 +46,7 @@ import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { readFrom } from "@/platform/screen-reader";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { TeamName } from "@/features/teams/team-name";
 import {
     ACTIVE_MS,
     type Answer,
@@ -529,6 +530,7 @@ export function AgentWorkScreen({
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 <>
+                    <TeamName />
                     {header}
                     {state?.offline && state.asOf ? (
                         <View

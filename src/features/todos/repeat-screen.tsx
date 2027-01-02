@@ -54,6 +54,8 @@ const monthOn = (day: string) => {
 export function RepeatScreen({ id }: { id: number | null }) {
     const t = useMessages();
     const words = t.todoSetup.repeats;
+    // The same words as a repeating task, where the two say the same thing.
+    const same = t.taskRepeat;
     const times = useTimes();
     const now = useToday();
     const router = useRouter();
@@ -128,10 +130,10 @@ export function RepeatScreen({ id }: { id: number | null }) {
             }
         );
     const remove = () =>
-        Alert.alert(words.deleteTitle, words.deleteBody, [
+        Alert.alert(same.stopTitle, words.deleteBody, [
             { text: t.notes.folder.cancel, style: "cancel" },
             {
-                text: t.capture.delete,
+                text: same.stopAction,
                 style: "destructive",
                 onPress: () => {
                     setClosing(true);
@@ -182,7 +184,7 @@ export function RepeatScreen({ id }: { id: number | null }) {
                     <MenuRow
                         place={{ first: true, last: false }}
                         onSheet
-                        name={words.repeat}
+                        name={same.howOften}
                         value={words[NAME[spec.every]]}
                         disabled={busy}
                         items={EVERY.map((every) => ({
@@ -246,7 +248,7 @@ export function RepeatScreen({ id }: { id: number | null }) {
                     {spec.ends.kind === "after" ? (
                         <Stepper
                             place={{ first: false, last: true }}
-                            name={words.after}
+                            name={words.count}
                             value={format(words.times, { count: spec.ends.count })}
                             count={spec.ends.count}
                             disabled={busy}
@@ -308,7 +310,7 @@ export function RepeatScreen({ id }: { id: number | null }) {
                         <Card>
                             <SwitchRow
                                 first
-                                title={words.paused}
+                                title={same.pauseSwitch}
                                 hint={words.pausedHint}
                                 value={paused}
                                 disabled={busy}
@@ -317,7 +319,7 @@ export function RepeatScreen({ id }: { id: number | null }) {
                         </Card>
                         <Button
                             variant="danger"
-                            title={words.delete}
+                            title={same.stop}
                             disabled={busy}
                             onPress={remove}
                         />

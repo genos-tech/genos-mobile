@@ -10,6 +10,7 @@ import { ThemedText } from "@/components/themed-text";
 import { Named } from "@/features/pick/option";
 import { openDay } from "@/features/pick/day";
 import { openPick } from "@/features/pick/pick";
+import { CaptureTagChip } from "@/features/todos/capture-tag-chip";
 import { useOutsiders } from "@/features/tasks/use-outsiders";
 import { useMessages } from "@/i18n";
 import { dateOf, useTimes } from "@/i18n/time";
@@ -106,11 +107,14 @@ export function CaptureChips({
     draft,
     project,
     disabled,
+    offeredTag,
     onChange,
 }: {
     capture: Capture;
     draft: CaptureDraft;
     project: CaptureProject | null;
+    /** The tag of the list the sheet was opened from. */
+    offeredTag: number | null;
     disabled: boolean;
     onChange: (fields: Partial<CaptureDraft>) => void;
 }) {
@@ -287,6 +291,16 @@ export function CaptureChips({
                         disabled={disabled}
                         items={reminders()}
                     />
+                    {draft.tagId || offeredTag ? (
+                        <CaptureTagChip
+                            id={(draft.tagId || offeredTag)!}
+                            selected={!!draft.tagId}
+                            onPress={() => {
+                                if (!disabled)
+                                    onChange({ tagId: draft.tagId ? null : offeredTag });
+                            }}
+                        />
+                    ) : null}
                 </>
             ) : (
                 <>

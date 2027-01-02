@@ -4,7 +4,7 @@ import type { Strings } from "./types";
 
 export const agentWorkHi: Strings<typeof agentWorkEn> = {
     updates: "अपडेट",
-    tab: "एजेंट का काम",
+    tab: "AI का काम",
     needsYou: "आपका इंतज़ार",
     activeNow: "अभी चालू",
     finished: "पूरे हुए",
@@ -30,7 +30,7 @@ export const agentWorkHi: Strings<typeof agentWorkEn> = {
     pickedUpByApp: "आपके AI ऐप ने ले लिया {time}",
     openTask: "कार्य खोलें",
     quiet: "आपके AI ऐप जिस पर काम करते हैं, वह यहाँ दिखता है।",
-    loadFailed: "एजेंट का काम लोड नहीं हो सका",
+    loadFailed: "AI का काम लोड नहीं हो सका",
     loadFailedBody: "Genos ने जवाब नहीं दिया। कुछ भी खोया नहीं है।",
     offlineBody: "आप ऑफ़लाइन हैं। कनेक्ट होने पर यह यहाँ दिखेगा।",
     offline: "ऑफ़लाइन। {time} तक का",

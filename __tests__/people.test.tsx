@@ -228,14 +228,14 @@ test("one's own page says how the others see one, and nothing of it without a co
     mockOnline = new Set(["me"]);
     const page = await render(<PersonScreen userId="me" name="" />);
     await settle();
-    expect(screen.getByLabelText("Online status")).toHaveProp("value", "Online");
+    expect(screen.getByLabelText("Show me as")).toHaveProp("value", "Online");
     await act(() => people.change("me", { offlineForced: true }));
-    expect(screen.getByLabelText("Online status")).toHaveProp("value", "Offline");
+    expect(screen.getByLabelText("Show me as")).toHaveProp("value", "Offline");
     // Under the online row, the status row is not the top of the card.
     expect(cardTop("Lunch")).toBe(0);
     mockOffline = true;
     await page.rerender(<PersonScreen userId="me" name="" />);
-    expect(screen.queryByLabelText("Online status")).toBeNull();
+    expect(screen.queryByLabelText("Show me as")).toBeNull();
     // Without that row it is, and its corners are round.
     expect(cardTop("Lunch")).toBeGreaterThan(0);
 });

@@ -24,6 +24,10 @@ export const ar: Messages = {
         notes: "الملاحظات",
     },
     capture: {
+        seenBy: {
+            todo: "لا يراها غيرك",
+            task: "يراها أعضاء المشروع",
+        },
         open: "تدوين سريع",
         title: "تدوين سريع",
         placeholder: "ما الذي تريد تذكّره؟",
@@ -326,6 +330,8 @@ export const ar: Messages = {
             body: "لم يستجب Genos. لم يُفقد شيء.",
         },
         question: {
+            other: "إجابة أخرى…",
+            undo: "تراجع",
             own: "سؤال من تطبيق الذكاء الاصطناعي لديك",
             from: "سؤال من {name}",
             recommended: "موصى به",
@@ -765,6 +771,8 @@ export const ar: Messages = {
         },
     },
     tasks: {
+        openCount: "المفتوحة: {n}",
+        lateCount: "متأخرة: {n}",
         allDetails: "كل التفاصيل",
         statusWords: {
             Open: "مفتوحة",
@@ -1032,9 +1040,6 @@ export const ar: Messages = {
         allTags: "كل العلامات",
         noneWithTag: "لا توجد مهام هنا",
         add: "إضافة مهمة",
-        newWords: "مهمة جديدة",
-        closeAdd: "تم",
-        addIt: "إضافة",
         fromChat: "من محادثة",
         clearTag: "عرض كل المهام مجددًا",
         done: "تم: {title}",
@@ -1084,6 +1089,13 @@ export const ar: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "القرارات",
+            empty: "لا قرارات بعد",
+            emptyBody: "تظهر هنا القرارات التي تتخذها أنت وتطبيقات الذكاء الاصطناعي.",
+            replaced: "تغيّر لاحقًا",
+            old: "من آخر مرة",
+        },
         browse: "تصفح",
         sections: {
             mine: "ملاحظاتي",
@@ -1726,7 +1738,7 @@ export const ar: Messages = {
     },
     person: {
         presence: {
-            name: "حالة الاتصال",
+            name: "أظهر بحالة",
             offline: "غير متصل",
             alwaysOffline: "غير متصل دائمًا",
         },
@@ -1749,7 +1761,7 @@ export const ar: Messages = {
         edit: "تعديل",
     },
     status: {
-        title: "الحالة",
+        title: "ما أفعله الآن",
         empty: "اضبط حالتك…",
         emoji: "اختر رمزًا تعبيريًا",
         noEmoji: "بلا رمز تعبيري",

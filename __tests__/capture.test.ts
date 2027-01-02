@@ -631,6 +631,14 @@ test("a long wait does not hold the person up", async () => {
     expect(capture.get().items).toEqual([]);
 });
 
+test("a to-do whose tag was deleted meanwhile is saved without it", async () => {
+    const { server } = await setup();
+    await capture.change({ kind: "todo", text: "Tagged", tagId: 5 });
+    server.next(answersWith(new ApiError("rejected", 400)));
+    expect(await capture.save(open)).toBe("saved");
+    expect(server.rows.todo).toMatchObject([{ title: "Tagged", body: { category_id: null } }]);
+});
+
 test.each(["todo", "note"] as const)("%s: undo takes it back into the sheet", async (kind) => {
     const { server } = await setup();
     await capture.change({ kind, text: "Oops" });

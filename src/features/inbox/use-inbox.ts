@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import { type DataState, useDataState } from "@/features/data/data";
 import { openTarget } from "@/features/links/open-target";
 import { useMessages } from "@/i18n";
+import { noticeMs } from "@/platform/screen-reader";
 import { haptics } from "@/platform/haptics";
 import { chatName } from "@shared/chat-row";
 import { type Chat, ChatKind } from "@shared/chats";
@@ -74,6 +75,9 @@ export function useNotKept(): () => void {
     return useCallback(() => Alert.alert(title, body), [title, body]);
 }
 
+/** An answer is sent a moment after its "Undo" has gone. */
+const SEND_AFTER_UNDO_MS = 500;
+
 /** What the card of a request can do. */
 export function useRequestActions(inbox: Inbox | null): RequestActions {
     const notKept = useNotKept();
@@ -82,7 +86,11 @@ export function useRequestActions(inbox: Inbox | null): RequestActions {
             open: openTarget,
             answer: (key, answer) => {
                 haptics.selection();
-                inbox?.answer(key, answer).catch(notKept);
+                inbox?.answer(key, answer, noticeMs() + SEND_AFTER_UNDO_MS).catch(notKept);
+            },
+            takeBack: (key) => {
+                haptics.selection();
+                inbox?.takeAnswerBack(key).catch(notKept);
             },
             decide: (key, verdict) => {
                 haptics.selection();

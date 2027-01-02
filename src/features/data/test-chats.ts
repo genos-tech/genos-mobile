@@ -242,7 +242,7 @@ export async function fillWithTestPictures(
         about: ja
             ? "**キオスクの立ち上げ**を担当しています。\n\n- 月曜日から木曜日は在宅"
             : "I look after the **kiosk launch**.\n\n- At home from Monday to Thursday",
-        status: ja ? "🏡 在宅勤務" : "🏡 WFH",
+        status: ja ? "🏡 在宅勤務" : "🏡 Working from home",
         statusUntil: tonight,
         email: "mika@example.com",
         joined: Date.UTC(2024, 8, 2),

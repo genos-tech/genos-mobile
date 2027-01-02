@@ -1,7 +1,7 @@
-/** The words of the Inbox's "Agent work" view, the same as the web's tab says. */
+/** The words of the Inbox's "AI work" view. The web's tab still says "Agent work". */
 export const agentWorkEn = {
     updates: "Updates",
-    tab: "Agent work",
+    tab: "AI work",
     needsYou: "Needs you",
     activeNow: "Active now",
     finished: "Finished",
@@ -27,7 +27,7 @@ export const agentWorkEn = {
     pickedUpByApp: "Picked up by your AI app {time}",
     openTask: "Open task",
     quiet: "What your AI apps work on shows up here.",
-    loadFailed: "Couldn’t load agent work",
+    loadFailed: "Couldn’t load AI work",
     loadFailedBody: "Genos didn’t answer. Nothing is lost.",
     offlineBody: "You’re offline. It shows here once you’re connected.",
     offline: "Offline. As of {time}",

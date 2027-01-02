@@ -884,6 +884,10 @@ check lines-inbox-dark dark inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 largest lines-inbox-large-text light inbox "${inbox[@]}" "${rows[@]}" -genosTestCodes 1
 check inbox-keyboard-light light inbox-answer "${inbox[@]}" "${words[@]}"
 largest inbox-keyboard-large-text light inbox-answer "${inbox[@]}" "${words[@]}"
+# A question with ready answers, answered in other words.
+check inbox-other-light light inbox-other "${inbox[@]}" -genosTestPress inbox-other
+check inbox-other-dark dark inbox-other "${inbox[@]}" -genosTestPress inbox-other "${japanese[@]}"
+largest inbox-other-large-text light inbox-other "${inbox[@]}" -genosTestPress inbox-other
 check inbox-offline-light light inbox "${inbox[@]}" -genosTestOffline 1
 check inbox-empty-light light inbox "${inbox[@]}" -genosTestInbox empty
 check inbox-empty-dark dark inbox "${inbox[@]}" -genosTestInbox empty
@@ -1004,13 +1008,13 @@ check todo-filter-light light todo-filter "${todos[@]}" -genosTestPress todo-fil
 check todo-filter-dark dark todo-filter "${todos[@]}" -genosTestPress todo-filter "${japanese[@]}"
 check todo-filtered-light light todo-filtered "${todos[@]}" -genosTestPress todo-filtered
 more check todo-filtered-dark dark todo-filtered "${todos[@]}" -genosTestPress todo-filtered "${japanese[@]}"
-# The "+" of the bar: a to-do at once.
-new_todo=(-genosTestSession 1 -genosTestPath /new-todo)
-check new-todo-light light new-todo "${new_todo[@]}"
-check new-todo-dark dark new-todo "${new_todo[@]}"
-check new-todo-japanese light new-todo "${new_todo[@]}" "${japanese[@]}"
-largest new-todo-large-text light new-todo "${new_todo[@]}"
-# The tags and the repeating to-dos (MIP-4002), reached from the menu of the list.
+# The "+" of the bar: quick capture for a to-do.
+new_todo=(-genosTestSession 1 -genosTestPath "/capture?kind=todo")
+check new-todo-light light capture "${new_todo[@]}"
+check new-todo-dark dark capture "${new_todo[@]}"
+check new-todo-japanese light capture "${new_todo[@]}" "${japanese[@]}"
+largest new-todo-large-text light capture "${new_todo[@]}"
+# The tags and the repeating to-dos (MIP-4002), reached from the tag sheet and the end of the list.
 tags=(-genosTestSession 1 -genosTestPart todo -genosTestPath /todo-tags)
 check todo-tags-light light todo-tags "${tags[@]}"
 check todo-tags-dark dark todo-tags "${tags[@]}"
@@ -1331,6 +1335,12 @@ check working-japanese light working-sign "${note[@]}" -genosTestPress working-s
 largest working-large-text light working-sign "${note[@]}" -genosTestPress working-sign
 check working-over-sheet-light light working-sign "${move[@]}" -genosTestPress working-sign
 check notes-light light notes "${notes[@]}"
+# What was decided, reached from the first page of the notes.
+decided=(-genosTestSession 1 -genosTestPath /notes/decisions)
+check decisions-light light decisions "${decided[@]}"
+check decisions-dark dark decisions "${decided[@]}"
+check decisions-japanese light decisions "${decided[@]}" "${japanese[@]}"
+largest decisions-large-text light decisions "${decided[@]}"
 check notes-dark dark notes "${notes[@]}"
 check notes-japanese light notes "${notes[@]}" "${japanese[@]}"
 largest notes-large-text light notes "${notes[@]}"
@@ -1433,6 +1443,10 @@ check teams-chats-light light chats "${teams[@]}"
 check teams-chats-dark dark chats "${teams[@]}"
 more check teams-chats-japanese light chats "${teams[@]}" "${japanese[@]}"
 largest teams-chats-large-text light chats "${teams[@]}"
+# The team's name stands under the title of the other tabs too.
+check teams-inbox-light light inbox "${teams[@]}" -genosTestPath /inbox
+more check teams-tasks-light light tasks "${teams[@]}" -genosTestPath /tasks
+more check teams-notes-dark dark notes "${teams[@]}" -genosTestPath /notes
 check teams-account-light light account "${teams[@]}" -genosTestPath /account
 more check teams-account-dark dark account "${teams[@]}" -genosTestPath /account
 more check teams-account-japanese light account "${teams[@]}" -genosTestPath /account "${japanese[@]}"

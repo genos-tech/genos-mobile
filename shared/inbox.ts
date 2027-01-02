@@ -78,6 +78,8 @@ export interface Request {
     /** The server said no; the person can try again. */
     refused: boolean;
     result: Result | null;
+    /** An answer that is not sent yet, so that it can be taken back. */
+    undoable: boolean;
 }
 
 export interface Activity {
@@ -195,6 +197,8 @@ export function createInbox(options: InboxOptions) {
     /** Marked by "Mark all": not sent while it can still be taken back. */
     const held = new Set<string>();
     const holds = new Set<number | undefined>();
+    /** Answers that can still be taken back, by key: the timer that sends each. */
+    const unsent = new Map<string, number | undefined>();
     /** Something was done while the waiting ones were being sent. */
     let more = false;
     let fresh = false;
@@ -217,15 +221,33 @@ export function createInbox(options: InboxOptions) {
         const shown = new Map<string, Request>();
         for (const entry of rows.values()) {
             if (isRequest(entry)) {
-                shown.set(entry.key, { entry, waiting: null, refused: false, result: null });
+                shown.set(entry.key, {
+                    entry,
+                    waiting: null,
+                    refused: false,
+                    result: null,
+                    undoable: false,
+                });
             }
         }
         for (const { entry, step, refused = false } of waiting.values()) {
             if (step.do === "mark" || !isRequest(entry)) continue;
-            shown.set(entry.key, { entry, waiting: refused ? null : step, refused, result: null });
+            shown.set(entry.key, {
+                entry,
+                waiting: refused ? null : step,
+                refused,
+                result: null,
+                undoable: unsent.has(entry.key),
+            });
         }
         for (const { entry, result } of results.values()) {
-            shown.set(entry.key, { entry, waiting: null, refused: false, result });
+            shown.set(entry.key, {
+                entry,
+                waiting: null,
+                refused: false,
+                result,
+                undoable: false,
+            });
         }
         return [...shown.values()].sort(newestFirst);
     }
@@ -458,11 +480,22 @@ export function createInbox(options: InboxOptions) {
 
     // ---- what the person does ------------------------------------------------------------------
 
-    /** Kept on the device before anything else happens with it. */
-    async function wait(entry: Entry, step: Step) {
+    /** Sends an answer that could still be taken back. */
+    function release(key: string) {
+        if (!unsent.has(key)) return;
+        clearTimeout(unsent.get(key));
+        unsent.delete(key);
+        held.delete(key);
+        publish();
+        void send();
+    }
+
+    /** Kept on the device before anything else happens with it. `hold`: not sent yet. */
+    async function wait(entry: Entry, step: Step, hold = false) {
         const next: Waiting = { entry, step, at: now() };
         const before = waiting.get(entry.key);
         const wasHeld = held.delete(entry.key);
+        if (hold) held.add(entry.key);
         waiting.set(entry.key, next);
         touch(entry.key);
         publish();
@@ -474,6 +507,7 @@ export function createInbox(options: InboxOptions) {
                 if (before) waiting.set(entry.key, before);
                 else waiting.delete(entry.key);
                 if (wasHeld) held.add(entry.key);
+                else held.delete(entry.key);
                 publish();
             }
             throw error;
@@ -924,9 +958,58 @@ export function createInbox(options: InboxOptions) {
             };
         },
 
-        async answer(key: string, answer: { choice: string } | { text: string }) {
+        /**
+         * With `holdMs` nothing is sent for that long, so that it can be taken back: the server
+         * keeps an answer for good. A start of the app before that sends it.
+         */
+        async answer(key: string, answer: { choice: string } | { text: string }, holdMs = 0) {
             const entry = requestOf(key);
-            if (entry?.kind === "question") await wait(entry, { do: "answer", ...answer });
+            if (entry?.kind !== "question") return;
+            if (holdMs) {
+                clearTimeout(unsent.get(key));
+                unsent.set(
+                    key,
+                    setTimeout(() => release(key), holdMs)
+                );
+            }
+            try {
+                await wait(entry, { do: "answer", ...answer }, holdMs > 0);
+            } catch (error) {
+                // What waited before this, if anything, is sent.
+                release(key);
+                throw error;
+            }
+        },
+
+        /** Takes an answer back that is not sent yet. */
+        async takeAnswerBack(key: string) {
+            if (!unsent.has(key)) return;
+            clearTimeout(unsent.get(key));
+            // Still held, so that nothing sends it while the device forgets it.
+            unsent.delete(key);
+            try {
+                await store.removeWaiting(key);
+            } catch (error) {
+                // It would be sent at the next start: then rather now, where it can be seen.
+                held.delete(key);
+                publish();
+                void send();
+                throw error;
+            }
+            held.delete(key);
+            waiting.delete(key);
+            touch(key);
+            publish();
+        },
+
+        /**
+         * The app is being left, and may not wake for a long time, or signed out of: what is held
+         * goes now. Resolves when that was tried.
+         */
+        releaseAnswers(): Promise<void> {
+            if (!unsent.size) return Promise.resolve();
+            [...unsent.keys()].forEach(release);
+            return flush().catch(onError);
         },
 
         async decide(key: string, verdict: Verdict) {
@@ -994,6 +1077,7 @@ export function createInbox(options: InboxOptions) {
             clearTimeout(timer);
             clearTimeout(poll);
             holds.forEach(clearTimeout);
+            unsent.forEach(clearTimeout);
             timer = poll = undefined;
         },
     };

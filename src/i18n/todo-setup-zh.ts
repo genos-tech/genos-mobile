@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupZh: Strings<typeof todoSetupEn> = {
-    more: "标签和重复待办",
     editTags: "编辑标签",
     repeating: "重复待办",
     offline: "你已离线。未做任何更改",
@@ -30,7 +29,6 @@ export const todoSetupZh: Strings<typeof todoSetupEn> = {
         new: "新建重复待办",
         edit: "编辑重复待办",
         words: "待办事项",
-        repeat: "重复",
         every: "每",
         more: "加一",
         fewer: "减一",
@@ -39,6 +37,7 @@ export const todoSetupZh: Strings<typeof todoSetupEn> = {
         never: "永不",
         onDay: "指定日期",
         after: "重复次数",
+        count: "次数",
         lastDay: "最后一天",
         add: "添加",
         paused: "已暂停",
@@ -46,8 +45,6 @@ export const todoSetupZh: Strings<typeof todoSetupEn> = {
         ended: "已结束",
         next: "下一次：{day}",
         first: "首次：今天",
-        delete: "删除重复待办",
-        deleteTitle: "要删除此重复待办吗？",
         deleteBody: "已添加的待办会保留。",
         gone: "此重复待办已被删除。",
         daily: "每天",

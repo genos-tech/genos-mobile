@@ -79,7 +79,7 @@ import { useCustomFields } from "./use-custom-fields";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
 import { useFolds } from "./use-folds";
-import { usePage, useTasks } from "./use-tasks";
+import { useEffortShown, usePage, useTasks } from "./use-tasks";
 
 type Row =
     | { key: string; heading: string; count: number | string }
@@ -323,7 +323,8 @@ export function TaskScreen({
         setCopied(true);
     };
 
-    const actions = useTaskActions(task);
+    const effortShown = useEffortShown(task);
+    const actions = useTaskActions(task, !effortShown);
     // Read when the page opens: "All details" may be opened without a connection.
     const custom = useCustomFields(task);
     const milestone = task?.isMilestone && task.milestoneId !== null ? task : null;
@@ -479,6 +480,7 @@ export function TaskScreen({
                                             page={item.fields}
                                             more={actions.rows}
                                             custom={custom}
+                                            effortShown={effortShown}
                                         />
                                     ) : "note" in item ? (
                                         <ThemedText

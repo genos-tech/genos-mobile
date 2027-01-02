@@ -25,6 +25,7 @@ import { haptics } from "@/platform/haptics";
 import { noticeMs } from "@/platform/screen-reader";
 import { TEST_PRESSES, useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
+import { TeamName } from "@/features/teams/team-name";
 import type { InboxKind } from "@shared/choices";
 import { format } from "@shared/format";
 import { type Activity, type ActivityKind, kindOf, type Request } from "@shared/inbox";
@@ -345,6 +346,7 @@ export function InboxScreen({
                 }
                 ListHeaderComponent={
                     <>
+                        <TeamName />
                         {header}
                         {ready && (state.requests.length || state.activities.length) ? (
                             <Chips

@@ -5,7 +5,7 @@ import type { MediaKind } from "./body";
 import { paragraph } from "./capture-server";
 import type { Person } from "./mentions";
 import type { Reaction } from "./reactions";
-import { type Project, myProjects, projectPeople } from "./projects";
+import { type Project, myProjects, projectPeople, withTaskCounts } from "./projects";
 import { type ViaApp, viaApp } from "./via-app";
 import {
     type RepeatAnswer,
@@ -53,6 +53,8 @@ export interface TaskRow {
     sprintId?: number | null;
     /** Null: it does not repeat. Missing: not known, or the server does not offer it. */
     repeat?: TaskRepeatBrief | null;
+    /** It says how much work it is. Only where the server's list says so. */
+    hasEffort?: boolean;
 }
 
 /** One status as a project calls it. */
@@ -312,6 +314,7 @@ function toRow(row: Raw): TaskRow | null {
         milestoneId: numberOf(row.milestoneId),
         sprintId: numberOf(row.sprintId),
         ...(row.repeat !== undefined && { repeat: toRepeatBrief(row.repeat) }),
+        ...(named(row.effortLevel, "level") && { hasEffort: true }),
     };
 }
 
@@ -1026,6 +1029,9 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                     if (!(error instanceof ApiError && error.kind === "not-found")) throw error;
                 });
         },
+
+        /** For the list of projects itself. */
+        countedProjects: (): Promise<Project[]> => withTaskCounts(api, teamId, projects()),
 
         /** The person's own unfinished tasks, of all their projects. */
         async mine(): Promise<TaskRow[]> {

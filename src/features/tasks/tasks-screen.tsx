@@ -17,6 +17,7 @@ import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
 import { useToday } from "@/platform/use-today";
 import { icons, spacing } from "@/theme";
+import { TeamName } from "@/features/teams/team-name";
 import type { Project } from "@shared/projects";
 import { byDay, matches } from "@shared/task-list";
 
@@ -102,24 +103,25 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
             <TabToolbar
                 search={isTodo ? "todos" : "tasks"}
                 menu={[
+                    // A word: nobody knows what four squares open.
                     <Stack.Toolbar.Button
                         key="dashboard"
-                        icon={icons.dashboard}
-                        accessibilityLabel={t.tasks.dashboard}
                         onPress={() => router.push("/dashboard")}
-                    />,
+                    >
+                        {t.tasks.dashboard}
+                    </Stack.Toolbar.Button>,
                     isTodo
                         ? todo.menu
                         : part === "mine"
                           ? filterMenu(MY_FILTERS, filter, setFilter, t)
                           : null,
-                    // A to-do at once, beside the search as the "+" of the notes is.
+                    // Quick capture for a to-do, beside the search as the "+" of the notes is.
                     isTodo ? (
                         <Stack.Toolbar.Button
                             key="add"
                             icon="plus"
                             accessibilityLabel={t.todos.add}
-                            onPress={() => router.push("/new-todo")}
+                            onPress={todo.add}
                         />
                     ) : null,
                 ]}
@@ -136,6 +138,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 }
                 header={
                     <>
+                        <TeamName />
                         <View
                             style={{
                                 flexDirection: "row",

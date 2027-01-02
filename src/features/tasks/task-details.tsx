@@ -35,8 +35,11 @@ export function TaskDetails({
     page: { task, statuses },
     more: own,
     custom,
+    effortShown,
 }: {
     page: TaskPage;
+    /** Not in a project that does not use it. */
+    effortShown: boolean;
     /** The fields a project added. */
     custom: ReturnType<typeof useCustomFields>;
     /** What this person has set on it. */
@@ -119,14 +122,22 @@ export function TaskDetails({
                 ? undefined
                 : { items: edit.priorityItems, testPress: "task-priority" },
         },
-        {
-            name: t.tasks.effort,
-            value: task.effort ? effortName(task.effort, t) : t.tasks.nothing,
-            quiet: !task.effort,
-            mark: task.effort ? <EffortDot effort={task.effort} size={11 * scale} /> : null,
-            choose: edit.offline ? edit.sayOffline : undefined,
-            menu: edit.offline ? undefined : { items: edit.effortItems, testPress: "task-effort" },
-        },
+        ...(effortShown
+            ? [
+                  {
+                      name: t.tasks.effort,
+                      value: task.effort ? effortName(task.effort, t) : t.tasks.nothing,
+                      quiet: !task.effort,
+                      mark: task.effort ? (
+                          <EffortDot effort={task.effort} size={11 * scale} />
+                      ) : null,
+                      choose: edit.offline ? edit.sayOffline : undefined,
+                      menu: edit.offline
+                          ? undefined
+                          : { items: edit.effortItems, testPress: "task-effort" },
+                  },
+              ]
+            : []),
         ...(task.tags
             ? [
                   {

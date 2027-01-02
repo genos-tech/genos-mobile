@@ -269,7 +269,7 @@ export function createTasks(options: TasksOptions) {
 
     const ask = (from: TaskServer, key: PageKey): Promise<unknown> => {
         if (key === "mine") return from.mine();
-        if (key === "projects") return from.projects();
+        if (key === "projects") return from.countedProjects();
         const [kind, id = ""] = key.split(":");
         if (kind === "task") return from.task(id);
         if (kind === "plan") return from.plan(Number(id));
@@ -710,6 +710,14 @@ export function createTasks(options: TasksOptions) {
         /** It was changed: the next look asks again. */
         forgetBeside(name: string) {
             beside.delete(name);
+        },
+
+        /** Whether any task kept of the project has an effort: a field that nobody uses is not
+         *  shown. From what is here already; nothing is asked of the server. */
+        async usesEffort(projectId: number): Promise<boolean> {
+            const key = `project:${projectId}` as const;
+            const held = get(key).value ?? ((await store.taskPage(key))?.value as ProjectPage);
+            return !!held?.rows.some((row) => row.hasEffort);
         },
 
         /** Puts a task in the bin, and takes it off the lists. */

@@ -24,6 +24,10 @@ export const zh: Messages = {
         notes: "笔记",
     },
     capture: {
+        seenBy: {
+            todo: "只有你能看到",
+            task: "项目成员都能看到",
+        },
         open: "快速记录",
         title: "快速记录",
         placeholder: "你想记下什么？",
@@ -326,6 +330,8 @@ export const zh: Messages = {
             body: "Genos 没有响应。没有任何内容丢失。",
         },
         question: {
+            other: "其他回答…",
+            undo: "撤销",
             own: "来自你的 AI 应用的问题",
             from: "来自 {name} 的问题",
             recommended: "推荐",
@@ -762,6 +768,8 @@ export const zh: Messages = {
         },
     },
     tasks: {
+        openCount: "未完成 {n} 项",
+        lateCount: "已逾期 {n} 项",
         allDetails: "全部详情",
         statusWords: {
             Open: "待处理",
@@ -1026,9 +1034,6 @@ export const zh: Messages = {
         allTags: "全部标签",
         noneWithTag: "这里没有待办",
         add: "添加待办",
-        newWords: "新待办",
-        closeAdd: "完成",
-        addIt: "添加",
         fromChat: "来自聊天",
         clearTag: "重新显示全部待办",
         done: "已完成：{title}",
@@ -1078,6 +1083,13 @@ export const zh: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "决定",
+            empty: "还没有决定",
+            emptyBody: "你和你的 AI 应用做出的决定会显示在这里。",
+            replaced: "后来改过",
+            old: "上次的内容",
+        },
         browse: "浏览",
         sections: {
             mine: "我的笔记",
@@ -1708,7 +1720,7 @@ export const zh: Messages = {
     },
     person: {
         presence: {
-            name: "在线状态",
+            name: "显示为",
             offline: "离线",
             alwaysOffline: "始终离线",
         },
@@ -1731,7 +1743,7 @@ export const zh: Messages = {
         edit: "编辑",
     },
     status: {
-        title: "状态",
+        title: "我在做什么",
         empty: "设置你的状态…",
         emoji: "选择表情",
         noEmoji: "无表情",

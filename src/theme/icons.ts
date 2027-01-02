@@ -6,7 +6,6 @@ export const icons = {
     /** Tasks and projects: the web's clipboard. */
     task: "list.bullet.clipboard",
     taskFilled: "list.bullet.clipboard.fill",
-    dashboard: "square.grid.2x2",
     /** "Mark as done". The empty circle is only the status Open. */
     done: "checkmark.circle",
     doneFilled: "checkmark.circle.fill",

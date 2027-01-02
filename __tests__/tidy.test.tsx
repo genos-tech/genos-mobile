@@ -234,7 +234,7 @@ test("a place is picked from what the server would take, under nothing included"
     openTidyPlace(mockRouter as never, line({ code: "under_finished", to: "Closed" }), true);
     await render(<TidyPlaceScreen />);
     await settle();
-    expect(screen.getByRole("button", { name: /^No parent or milestone/ })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: /^On its own/ })).toBeOnTheScreen();
     await fireEvent.press(button(/^Opening/));
     await settle();
     expect(sent.find((call) => call.method === "post")?.body).toEqual({
@@ -262,7 +262,7 @@ test("Compare shows both tasks before anything changes, then marks them", async 
     await settle();
     expect(screen.getByText("Both get a comment with a link.")).toBeOnTheScreen();
     expect(sent).toHaveLength(0);
-    await fireEvent.press(button(/^Mark as the same/));
+    await fireEvent.press(button(/^Keep only /));
     await settle();
     expect(sent.at(-1)).toMatchObject({
         path: "/api/v2/task/7/same-as/9/",

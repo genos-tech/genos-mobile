@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupEs: Strings<typeof todoSetupEn> = {
-    more: "Etiquetas y pendientes repetidos",
     editTags: "Editar etiquetas",
     repeating: "Pendientes repetidos",
     offline: "Sin conexión. No se cambió nada",
@@ -30,7 +29,6 @@ export const todoSetupEs: Strings<typeof todoSetupEn> = {
         new: "Nuevo pendiente repetido",
         edit: "Pendiente repetido",
         words: "Pendiente",
-        repeat: "Repetir",
         every: "Cada",
         more: "Uno más",
         fewer: "Uno menos",
@@ -38,7 +36,8 @@ export const todoSetupEs: Strings<typeof todoSetupEn> = {
         ends: "Termina",
         never: "Nunca",
         onDay: "En una fecha",
-        after: "Después de",
+        after: "Tras varias veces",
+        count: "Veces",
         lastDay: "Último día",
         add: "Añadir",
         paused: "En pausa",
@@ -46,8 +45,6 @@ export const todoSetupEs: Strings<typeof todoSetupEn> = {
         ended: "Terminado",
         next: "Próximo: {day}",
         first: "Primero: hoy",
-        delete: "Eliminar pendiente repetido",
-        deleteTitle: "¿Eliminar este pendiente repetido?",
         deleteBody: "Los pendientes ya añadidos se conservan.",
         gone: "Este pendiente repetido se eliminó.",
         daily: "Cada día",

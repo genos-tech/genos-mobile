@@ -4,7 +4,7 @@ import type { Strings } from "./types";
 
 export const agentWorkJa: Strings<typeof agentWorkEn> = {
     updates: "新着",
-    tab: "エージェントの作業",
+    tab: "AIの作業",
     needsYou: "対応待ち",
     activeNow: "作業中",
     finished: "完了",
@@ -30,7 +30,7 @@ export const agentWorkJa: Strings<typeof agentWorkEn> = {
     pickedUpByApp: "AIアプリが取得 {time}",
     openTask: "タスクを開く",
     quiet: "AIアプリが取り組んでいる作業がここに表示されます。",
-    loadFailed: "エージェントの作業を読み込めませんでした",
+    loadFailed: "AIの作業を読み込めませんでした",
     loadFailedBody: "Genos から応答がありません。何も失われていません。",
     offlineBody: "オフラインです。接続するとここに表示されます。",
     offline: "オフラインです。{time}時点",

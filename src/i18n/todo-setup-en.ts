@@ -1,7 +1,6 @@
 /** To-do tags and repeating to-dos. The words are the web app's where it has them. */
 export const todoSetupEn = {
     /** In the menu of the list, and said for its button while there are no tags. */
-    more: "Tags and repeating to-dos",
     editTags: "Edit tags",
     repeating: "Repeating to-dos",
     offline: "You’re offline. Nothing was changed",
@@ -29,7 +28,6 @@ export const todoSetupEn = {
         new: "New repeating to-do",
         edit: "Edit repeating to-do",
         words: "To-do",
-        repeat: "Repeat",
         every: "Every",
         more: "One more",
         fewer: "One fewer",
@@ -37,7 +35,8 @@ export const todoSetupEn = {
         ends: "Ends",
         never: "Never",
         onDay: "On a date",
-        after: "After",
+        after: "After a number of times",
+        count: "Times",
         lastDay: "Last day",
         add: "Add",
         paused: "Paused",
@@ -45,8 +44,6 @@ export const todoSetupEn = {
         ended: "Ended",
         next: "Next: {day}",
         first: "First: today",
-        delete: "Delete repeating to-do",
-        deleteTitle: "Delete this repeating to-do?",
         deleteBody: "To-dos already added stay.",
         gone: "This repeating to-do was deleted.",
         daily: "Daily",

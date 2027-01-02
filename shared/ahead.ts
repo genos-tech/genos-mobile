@@ -109,7 +109,17 @@ export function createAhead(options: AheadOptions) {
         // The server is asked for the projects with the tasks.
         const at = now();
         const rows = await from.mine();
-        const joined = await (from.known() ?? from.projects());
+        const listed = await (from.known() ?? from.projects());
+        // The counts are asked for by the list of projects itself: the last ones stay until then.
+        const before = new Map(
+            (projects?.value as Project[] | undefined)?.map((one) => [one.id, one])
+        );
+        const joined = listed.map((project) => {
+            const was = before.get(project.id);
+            return was?.open === undefined
+                ? project
+                : { ...project, open: was.open, late: was.late };
+        });
         if (stopped) return null;
         await putUnlessChanged("mine", mine, at, rows);
         await putUnlessChanged("projects", projects, at, joined);

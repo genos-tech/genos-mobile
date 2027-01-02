@@ -24,6 +24,10 @@ export const es: Messages = {
         notes: "Notas",
     },
     capture: {
+        seenBy: {
+            todo: "Solo tú lo ves",
+            task: "Lo ve la gente del proyecto",
+        },
         open: "Captura rápida",
         title: "Captura rápida",
         placeholder: "¿Qué quieres recordar?",
@@ -326,6 +330,8 @@ export const es: Messages = {
             body: "Genos no respondió. No se ha perdido nada.",
         },
         question: {
+            other: "Otra respuesta…",
+            undo: "Deshacer",
             own: "Pregunta de tu app de IA",
             from: "Pregunta de {name}",
             recommended: "recomendada",
@@ -765,6 +771,8 @@ export const es: Messages = {
         },
     },
     tasks: {
+        openCount: "Abiertas: {n}",
+        lateCount: "Atrasadas: {n}",
         allDetails: "Todos los datos",
         statusWords: {
             Open: "Abierta",
@@ -1031,9 +1039,6 @@ export const es: Messages = {
         allTags: "Todas las etiquetas",
         noneWithTag: "No hay pendientes aquí",
         add: "Añadir un pendiente",
-        newWords: "Nuevo pendiente",
-        closeAdd: "Listo",
-        addIt: "Añadir",
         fromChat: "De un chat",
         clearTag: "Volver a mostrar todos los pendientes",
         done: "Hecho: {title}",
@@ -1083,6 +1088,13 @@ export const es: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "Decisiones",
+            empty: "Aún no hay decisiones",
+            emptyBody: "Aquí aparece lo que decides tú y tus apps de IA.",
+            replaced: "Cambiada después",
+            old: "De la última vez",
+        },
         browse: "Explorar",
         sections: {
             mine: "Mis notas",
@@ -1735,7 +1747,7 @@ export const es: Messages = {
     },
     person: {
         presence: {
-            name: "Estado en línea",
+            name: "Mostrarme como",
             offline: "Desconectado",
             alwaysOffline: "Siempre desconectado",
         },
@@ -1758,7 +1770,7 @@ export const es: Messages = {
         edit: "Editar",
     },
     status: {
-        title: "Estado",
+        title: "Lo que estoy haciendo",
         empty: "Define tu estado…",
         emoji: "Elige un emoji",
         noEmoji: "Sin emoji",

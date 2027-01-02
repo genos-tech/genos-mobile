@@ -197,11 +197,11 @@ final class TouchTests: LaunchingTestCase {
 
     func testAPersonSetsTheirStatusAndProfile() {
         open("/person/test-user")
-        press("WFH")
-        expect("Status", "the status")
+        press("Working from home")
+        expect("What I’m doing", "the status")
         press("Coffee Break")
         picture("status-chosen")
-        app.navigationBars["Status"].buttons["Save"].tap()
+        app.navigationBars["What I’m doing"].buttons["Save"].tap()
         expect("Profile", "back on the page")
         XCTAssertTrue(button("Coffee Break").waitForExistence(timeout: 10), "the new status")
         app.navigationBars["Profile"].buttons["Edit"].tap()

@@ -20,6 +20,10 @@ export const en = {
         notes: "Notes",
     },
     capture: {
+        seenBy: {
+            todo: "Only you see it",
+            task: "People in the project see it",
+        },
         open: "Quick capture",
         title: "Quick capture",
         placeholder: "What do you want to remember?",
@@ -330,6 +334,8 @@ export const en = {
             body: "Genos didn’t answer. Nothing is lost.",
         },
         question: {
+            other: "Other answer…",
+            undo: "Undo",
             own: "Question from your AI app",
             from: "Question from {name}",
             recommended: "recommended",
@@ -763,6 +769,8 @@ export const en = {
         },
     },
     tasks: {
+        openCount: "{n} open",
+        lateCount: "{n} late",
         allDetails: "All details",
         statusWords: {
             Open: "Open",
@@ -1014,9 +1022,6 @@ export const en = {
         allTags: "All tags",
         noneWithTag: "No to-dos here",
         add: "Add a to-do",
-        newWords: "New to-do",
-        closeAdd: "Done",
-        addIt: "Add",
         fromChat: "From a chat",
         clearTag: "Show all to-dos again",
         /** Said after it happened, next to "Undo". */
@@ -1065,6 +1070,13 @@ export const en = {
         },
     },
     notes: {
+        decisions: {
+            title: "Decisions",
+            empty: "No decisions yet",
+            emptyBody: "What you and your AI apps decide shows up here.",
+            replaced: "Changed later",
+            old: "From the last time",
+        },
         sections: {
             mine: "My Notes",
             team: "Team Notes",
@@ -1715,7 +1727,7 @@ export const en = {
     /** The page of one person of the team. */
     person: {
         presence: {
-            name: "Online status",
+            name: "Show me as",
             offline: "Offline",
             alwaysOffline: "Always offline",
         },
@@ -1736,7 +1748,7 @@ export const en = {
     },
     /** What others see next to one's name, and until when. */
     status: {
-        title: "Status",
+        title: "What I’m doing",
         empty: "Set your status…",
         emoji: "Choose an emoji",
         noEmoji: "No emoji",
@@ -1752,17 +1764,17 @@ export const en = {
         },
         until: "until {time}",
         presets: {
-            zone: "In the Zone",
-            afk: "AFK",
+            zone: "Focusing",
+            afk: "Away",
             coffee: "Coffee Break",
             lunch: "Enjoying Lunch",
             holiday: "On Holiday",
             commuting: "Commuting",
             sick: "Off Sick",
             traveling: "Traveling",
-            office: "WFO",
-            home: "WFH",
-            away: "OOO",
+            office: "In the office",
+            home: "Working from home",
+            away: "Out of office",
             quiet: "Do Not Disturb",
         },
         clear: "Clear status",

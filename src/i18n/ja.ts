@@ -20,6 +20,10 @@ export const ja: Messages = {
         notes: "ノート",
     },
     capture: {
+        seenBy: {
+            todo: "自分だけに表示されます",
+            task: "プロジェクトのメンバーに表示されます",
+        },
         open: "クイックメモ",
         title: "クイックメモ",
         placeholder: "何を書き留めますか？",
@@ -317,6 +321,8 @@ export const ja: Messages = {
             body: "Genos から応答がありません。内容は失われていません。",
         },
         question: {
+            other: "ほかの回答…",
+            undo: "元に戻す",
             own: "あなたの AI アプリからの質問",
             from: "{name} からの質問",
             recommended: "おすすめ",
@@ -755,6 +761,8 @@ export const ja: Messages = {
         },
     },
     tasks: {
+        openCount: "未完了 {n}件",
+        lateCount: "締切超過 {n}件",
         allDetails: "すべての項目",
         statusWords: {
             Open: "Open",
@@ -1020,9 +1028,6 @@ export const ja: Messages = {
         allTags: "すべてのタグ",
         noneWithTag: "該当する To-Do はありません",
         add: "To-Do を追加",
-        newWords: "新しい To-Do",
-        closeAdd: "完了",
-        addIt: "追加",
         fromChat: "チャットから",
         clearTag: "すべての To-Do を表示",
         done: "完了: {title}",
@@ -1070,6 +1075,13 @@ export const ja: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "決定事項",
+            empty: "決定はまだありません",
+            emptyBody: "あなたとAIアプリが決めたことがここに表示されます。",
+            replaced: "後で変更",
+            old: "前回の内容",
+        },
         sections: {
             mine: "マイノート",
             team: "チームノート",
@@ -1707,7 +1719,7 @@ export const ja: Messages = {
     },
     person: {
         presence: {
-            name: "オンライン状態",
+            name: "ほかの人への表示",
             offline: "オフライン",
             alwaysOffline: "常にオフライン",
         },
@@ -1730,7 +1742,7 @@ export const ja: Messages = {
         edit: "編集",
     },
     status: {
-        title: "ステータス",
+        title: "今していること",
         empty: "ステータスを設定…",
         emoji: "絵文字を選ぶ",
         noEmoji: "絵文字なし",

@@ -47,6 +47,8 @@ export type ListRow =
           actions?: RowAction[];
       } & Place)
     | ({ key: string; note: NoteRow; depth?: number; detail: string } & Place)
+    /** A way to a list of another kind. */
+    | ({ key: string; link: { icon: SymbolViewProps["name"]; name: string; to: Href } } & Place)
     /** The row that shows or hides the closed milestones. */
     | { key: string; closedCount: number; shown: boolean; onToggle: () => void }
     | ({
@@ -88,6 +90,7 @@ export function NoteList({
     empty,
     footer,
     making,
+    header,
 }: {
     rows: ListRow[];
     shown: ShownNotes;
@@ -97,6 +100,8 @@ export function NoteList({
     empty: ReactElement;
     /** Under the last row. */
     footer?: ReactElement;
+    /** Above the first row. */
+    header?: ReactElement;
 }) {
     const t = useMessages();
     const times = useTimes();
@@ -153,6 +158,14 @@ export function NoteList({
                             onToggle={item.onToggle}
                         />
                     </View>
+                ) : "link" in item ? (
+                    <PlaceLine
+                        icon={item.link.icon}
+                        name={item.link.name}
+                        first={item.first}
+                        last={item.last}
+                        onOpen={() => router.push(item.link.to)}
+                    />
                 ) : "note" in item ? (
                     // Held: a look at it, and its star.
                     <Peekable
@@ -211,6 +224,7 @@ export function NoteList({
             refreshControl={<RefreshControl refreshing={pulled} onRefresh={() => void pull()} />}
             ListHeaderComponent={
                 <>
+                    {header}
                     {making ? (
                         <View
                             style={{

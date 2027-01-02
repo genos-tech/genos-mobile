@@ -152,6 +152,7 @@ function full() {
             dueDate: day(-2),
             priority: "High",
             status: "WIP",
+            effortLevel: "Low",
         }),
         task(2, { title: "Print tickets", dueDate: day(0) }),
         task(3, { title: "Label the keys", projectId: 2, priority: null }),
@@ -832,6 +833,29 @@ describe("changing a task", () => {
         await chooseFrom("Effort", "Extensive");
         expect(await screen.findByLabelText("Effort, Extensive", hidden)).toBeOnTheScreen();
         expect(bodies(server)).toEqual([{ task_id: 1, effort_level: "Extensive" }]);
+    });
+
+    test("where effort is not used it has no row, and the menu of the page sets it", async () => {
+        const server = full();
+        delete server.tasks[0]!.effortLevel;
+        const asked = picks(mockPush, "High");
+        await open(server);
+        expect(screen.queryByLabelText(/^Effort,/, hidden)).toBeNull();
+        await fireEvent.press(screen.getByRole("menuitem", { name: "Effort" }));
+        expect(asked).toHaveLength(1);
+        // Once set, the row is there.
+        expect(await screen.findByLabelText("Effort, High", hidden)).toBeOnTheScreen();
+        expect(bodies(server)).toEqual([{ task_id: 1, effort_level: "High" }]);
+    });
+
+    test("a project that uses effort shows it on a task without one", async () => {
+        const server = full();
+        delete server.tasks[0]!.effortLevel;
+        server.tasks[1]!.effortLevel = "High";
+        const made = await testTasks(server);
+        await made.tasks.refresh("project:1");
+        expect(await made.tasks.usesEffort(1)).toBe(true);
+        expect(await made.tasks.usesEffort(2)).toBe(false);
     });
 
     test("a no is said, and the row shows what it was", async () => {
@@ -2201,6 +2225,7 @@ describe("an AI app's question on its task", () => {
         await show(full(), <TaskScreen id="1" />, typed(), { inbox: inbox(answer) });
         expect(await screen.findAllByText("Which paper width?", hidden)).toHaveLength(1);
         await fireEvent.press(button("80 mm"));
-        expect(answer).toHaveBeenCalledWith("q1", { choice: "80 mm" });
+        // Held for a moment, so that it can be taken back.
+        expect(answer).toHaveBeenCalledWith("q1", { choice: "80 mm" }, expect.any(Number));
     });
 });

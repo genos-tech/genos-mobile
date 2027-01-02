@@ -120,7 +120,7 @@ test("a server without the route leaves the inbox as it was", async () => {
     await setup(() => {
         throw new ApiError("not-found", 404);
     });
-    expect(screen.queryByRole("button", { name: "Agent work" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "AI work" })).toBeNull();
 });
 
 test("shows what waits, what runs and what was picked up", async () => {
@@ -137,7 +137,7 @@ test("shows what waits, what runs and what was picked up", async () => {
         ]),
         server
     );
-    await press("Agent work");
+    await press("AI work");
     expect(screen.getByText("Which paper width?")).toBeOnTheScreen();
     expect(screen.getByText("Saved: Yes")).toBeOnTheScreen();
     expect(screen.getByText(/^Picked up by Claude/)).toBeOnTheScreen();
@@ -157,25 +157,31 @@ test("an answer given here says that it is saved", async () => {
     const server = new FakeServer();
     server.questions = [question(31)];
     await setup(board(full()), server);
-    await press("Agent work");
+    await press("AI work");
     await press("80 mm");
+    // Not sent at once: it can be taken back.
+    expect(screen.getByRole("button", { name: "Undo" })).toBeOnTheScreen();
     expect(
-        screen.getByText(/^Saved: 80 mm\. Your AI app finds it the next time/)
+        await screen.findByText(
+            /^Saved: 80 mm\. Your AI app finds it the next time/,
+            {},
+            { timeout: 20_000 }
+        )
     ).toBeOnTheScreen();
-});
+}, 30_000);
 
 test("a person without an AI app is told what this is for", async () => {
     const open = jest.spyOn(Linking, "openURL").mockImplementation(async () => {});
     await setup(board(nothing(false)));
     // Without one the Inbox opens as it always did.
     expect(screen.queryByText("See what your AI app works on, without asking")).toBeNull();
-    await press("Agent work");
+    await press("AI work");
     expect(screen.getByText("See what your AI app works on, without asking")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("link", { name: "Connect your AI" }));
     expect(open).toHaveBeenCalledWith("https://genosai.dev/first-steps");
 });
 
-test("opens on Agent work for a person with an AI app, and says when there is nothing", async () => {
+test("opens on AI work for a person with an AI app, and says when there is nothing", async () => {
     await setup(board(nothing(true)));
     expect(screen.getByText("What your AI apps work on shows up here.")).toBeOnTheScreen();
 });
@@ -190,7 +196,7 @@ test("a failed read says so, and can be tried again", async () => {
         if (reads > 1 && !works) throw new ApiError("server", 500);
         return nothing(true);
     });
-    await press("Agent work");
+    await press("AI work");
     works = true;
     await press("Try again");
     expect(screen.getByText("What your AI apps work on shows up here.")).toBeOnTheScreen();

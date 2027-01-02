@@ -27,6 +27,27 @@ export function usePage<K extends PageKey>(key: K | null): Page<PageValue<K>> {
     );
 }
 
+/** Whether a task's page shows "Effort": it has one, or other tasks of its project do. */
+export function useEffortShown(
+    task: { effort?: string | null; projectId: number | null } | undefined
+): boolean {
+    const tasks = useTasks();
+    const projectId = task?.projectId ?? null;
+    const [used, setUsed] = useState<number | null>(null);
+    useEffect(() => {
+        if (!tasks || projectId === null) return;
+        let here = true;
+        tasks
+            .usesEffort(projectId)
+            .then((yes) => here && yes && setUsed(projectId))
+            .catch(() => {});
+        return () => {
+            here = false;
+        };
+    }, [tasks, projectId]);
+    return !!task?.effort || (projectId !== null && used === projectId);
+}
+
 export function useOffline(): boolean {
     const tasks = useTasks();
     return useSyncExternalStore(tasks?.subscribe ?? never, () => tasks?.isOffline() ?? false);

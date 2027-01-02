@@ -89,20 +89,19 @@ features/chat/use-message-actions data.actions.react data.flags.flag data.flags.
 features/chat/write-message data.sync.write data.outgoing.take
 features/chat/use-thread-links links.mute
 features/inbox/inbox-screen inbox.mark inbox.markAll inbox.takeBack
-features/inbox/use-inbox inbox.answer inbox.decide
+features/inbox/use-inbox inbox.answer inbox.takeAnswerBack inbox.decide
 features/notes/use-note-favorites does.star
 features/chat/chat-ask-line data.chatAsks.act
 features/tasks/use-comment-actions tasks.react tasks.deleteComment tasks.askAct data.flags.flag data.flags.unflag data.flags.complete
 features/tasks/use-edits tasks.change
-features/tasks/use-task-actions server.mute
+features/tasks/use-task-actions server.mute tasks.change
 features/tasks/use-task-swipe tasks.change
-features/todos/new-todo-screen todos.add
 features/todos/todo-remind-screen todos.remind
 features/todos/todo-screen todos.add todos.edit todos.tick todos.retry
 features/todos/use-todo-acts todos.edit todos.remove
 features/todos/use-todos todos.tick todos.clearPutBack
 features/flags/flagged-screen actions.complete actions.reopen
-features/inbox/request-card actions.answer actions.decide
+features/inbox/request-card actions.answer actions.decide actions.takeBack
 features/tasks/task-screen actions.toggle actions.reactMore
 `;
 
@@ -113,6 +112,7 @@ features/ask/ask-screen ask.open
 features/ask/suggestions data.team ask.skills
 features/calendar/today-calendar data.calendar.refresh
 features/capture/capture-chips capture.people
+features/tasks/use-tasks tasks.usesEffort
 features/chat/choices data.team data.groups data.notes.refresh data.tasks.refresh data.tasks.search
 features/chat/composer data.gifs
 features/chat/use-room data.people

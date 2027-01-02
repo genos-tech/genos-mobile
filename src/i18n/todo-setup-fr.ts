@@ -2,7 +2,6 @@ import type { todoSetupEn } from "./todo-setup-en";
 import type { Strings } from "./types";
 
 export const todoSetupFr: Strings<typeof todoSetupEn> = {
-    more: "Balises et to-dos récurrents",
     editTags: "Modifier les balises",
     repeating: "To-dos récurrents",
     offline: "Hors ligne. Rien n’a été modifié",
@@ -30,7 +29,6 @@ export const todoSetupFr: Strings<typeof todoSetupEn> = {
         new: "Nouveau to-do récurrent",
         edit: "To-do récurrent",
         words: "To-do",
-        repeat: "Répéter",
         every: "Tous les",
         more: "Un de plus",
         fewer: "Un de moins",
@@ -38,7 +36,8 @@ export const todoSetupFr: Strings<typeof todoSetupEn> = {
         ends: "Fin",
         never: "Jamais",
         onDay: "À une date",
-        after: "Après",
+        after: "Après un nombre de fois",
+        count: "Nombre de fois",
         lastDay: "Dernier jour",
         add: "Ajouter",
         paused: "En pause",
@@ -46,8 +45,6 @@ export const todoSetupFr: Strings<typeof todoSetupEn> = {
         ended: "Terminé",
         next: "Prochain : {day}",
         first: "Premier : aujourd’hui",
-        delete: "Supprimer le to-do récurrent",
-        deleteTitle: "Supprimer ce to-do récurrent ?",
         deleteBody: "Les to-dos déjà ajoutés restent.",
         gone: "Ce to-do récurrent a été supprimé.",
         daily: "Chaque jour",

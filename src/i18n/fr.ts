@@ -24,6 +24,10 @@ export const fr: Messages = {
         notes: "Notes",
     },
     capture: {
+        seenBy: {
+            todo: "Visible par vous seul",
+            task: "Visible par les membres du projet",
+        },
         open: "Saisie rapide",
         title: "Saisie rapide",
         placeholder: "Que voulez-vous retenir ?",
@@ -327,6 +331,8 @@ export const fr: Messages = {
             body: "Genos n’a pas répondu. Rien n’est perdu.",
         },
         question: {
+            other: "Autre réponse…",
+            undo: "Annuler",
             own: "Question de votre application d’IA",
             from: "Question de {name}",
             recommended: "recommandé",
@@ -766,6 +772,8 @@ export const fr: Messages = {
         },
     },
     tasks: {
+        openCount: "Ouvertes : {n}",
+        lateCount: "En retard : {n}",
         allDetails: "Tous les détails",
         statusWords: {
             Open: "Ouvert",
@@ -1032,9 +1040,6 @@ export const fr: Messages = {
         allTags: "Toutes les balises",
         noneWithTag: "Aucune tâche à faire ici",
         add: "Ajouter une tâche à faire",
-        newWords: "Nouvelle tâche à faire",
-        closeAdd: "Terminé",
-        addIt: "Ajouter",
         fromChat: "D’une discussion",
         clearTag: "Afficher de nouveau tous les to-dos",
         done: "Terminée : {title}",
@@ -1084,6 +1089,13 @@ export const fr: Messages = {
         },
     },
     notes: {
+        decisions: {
+            title: "Décisions",
+            empty: "Aucune décision pour l’instant",
+            emptyBody: "Ce que vous et vos applis d’IA décidez apparaît ici.",
+            replaced: "Modifiée ensuite",
+            old: "De la dernière fois",
+        },
         browse: "Parcourir",
         sections: {
             mine: "Mes notes",
@@ -1738,7 +1750,7 @@ export const fr: Messages = {
     },
     person: {
         presence: {
-            name: "Statut en ligne",
+            name: "M’afficher comme",
             offline: "Hors ligne",
             alwaysOffline: "Toujours hors ligne",
         },
@@ -1761,7 +1773,7 @@ export const fr: Messages = {
         edit: "Modifier",
     },
     status: {
-        title: "Statut",
+        title: "Ce que je fais",
         empty: "Définir votre statut…",
         emoji: "Choisir un emoji",
         noEmoji: "Aucun emoji",

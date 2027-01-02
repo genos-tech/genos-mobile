@@ -75,9 +75,10 @@ export function TidySameScreen() {
                 label={`${tag}. ${one.title}. ${facts}`}
             >
                 <View style={{ paddingVertical: 10, gap: 2 }}>
+                    {/* A label, not a thing to tap: no accent colour. */}
                     <ThemedText
                         variant="footnote"
-                        style={{ fontWeight: "600", color: colors.accentText }}
+                        style={{ fontWeight: "600", color: colors.textSecondary }}
                     >
                         {tag}
                     </ThemedText>
@@ -148,7 +149,13 @@ export function TidySameScreen() {
                         <View style={{ paddingHorizontal: spacing.md, gap: spacing.sm }}>
                             <Button
                                 variant="primary"
-                                title={linkOnly ? w.linkTwo : w.markSame}
+                                title={
+                                    linkOnly
+                                        ? w.linkTwo
+                                        : format(w.markSame, {
+                                              task: same.keep.displayId || same.keep.title,
+                                          })
+                                }
                                 onPress={() => {
                                     if (picked.current) return;
                                     picked.current = true;

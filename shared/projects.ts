@@ -7,6 +7,10 @@ export interface Project {
     name: string;
     /** The team it belongs to, when another team shares it with this one. */
     teamId?: string;
+    /** Its unfinished tasks, and those of them past their date. Only on the list of projects,
+     *  and not from an older server. */
+    open?: number;
+    late?: number;
 }
 
 export async function myProjects(api: Api, teamId: string, userId: string): Promise<Project[]> {
@@ -27,6 +31,34 @@ export async function myProjects(api: Api, teamId: string, userId: string): Prom
               ]
             : []
     );
+}
+
+/** The projects with how much is open in each. A server that does not know the counts, or cannot
+ *  give them now, is no reason not to list the projects. */
+export async function withTaskCounts(
+    api: Api,
+    teamId: string,
+    projects: Promise<Project[]>
+): Promise<Project[]> {
+    const [list, answer] = await Promise.all([
+        projects,
+        api
+            .get<{ counts?: unknown } | null>("/api/v2/project/task-counts/", { team_id: teamId })
+            .catch(() => null),
+    ]);
+    const counts = answer?.counts;
+    const byId = new Map(
+        (Array.isArray(counts) ? counts : []).map((row: Record<string, unknown> | null) => [
+            row?.projectId,
+            row,
+        ])
+    );
+    return list.map((project) => {
+        const { open, late } = byId.get(project.id) ?? {};
+        return typeof open === "number" && typeof late === "number"
+            ? { ...project, open, late }
+            : project;
+    });
 }
 
 /** Who a task in this project can be given to. */

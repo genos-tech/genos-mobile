@@ -278,16 +278,20 @@ export function TeamEntry({
     );
 }
 
-/** Which team it is, before anything is sent. */
+/**
+ * Which team it is, before anything is sent: its name and picture. A team's own address is made
+ * by the machine and tells a person nothing, so it is not shown.
+ */
 function FoundCard({ found }: { found: Found }) {
     const t = useMessages().joinTeam;
-    const { name, about, picture } =
-        found.kind === "invitation"
-            ? { name: found.invitation.name, about: t.invited, picture: "" }
-            : { name: found.team.name, about: found.team.email, picture: found.team.picture };
+    if (found.kind !== "invitation") {
+        const { name, picture } = found.team;
+        return <TeamRow name={name} picture={picture} label={name} />;
+    }
+    const { name } = found.invitation;
     return (
-        <TeamRow name={name} picture={picture} label={`${name}, ${about}`}>
-            <ThemedText variant="footnote">{about}</ThemedText>
+        <TeamRow name={name} label={`${name}, ${t.invited}`}>
+            <ThemedText variant="footnote">{t.invited}</ThemedText>
         </TeamRow>
     );
 }
@@ -321,7 +325,7 @@ function TeamRow({
     name: string;
     picture?: string;
     label: string;
-    children: React.ReactNode;
+    children?: React.ReactNode;
 }) {
     return (
         <View

@@ -1,5 +1,5 @@
 /** What quick capture asks of the server: creating and taking back. */
-import type { Api } from "./api";
+import { type Api, ApiError } from "./api";
 import type { Captured, CaptureKind, CaptureProject, CaptureSource } from "./capture";
 import type { Person } from "./mentions";
 import { myProjects, projectPeople } from "./projects";
@@ -45,15 +45,23 @@ export function bodyOf({ text, source }: Pick<Captured, "text" | "source">) {
 export function createCaptureServer(api: Api, userId: string, teamId: string) {
     const CREATE: Record<CaptureKind, (item: Captured) => Promise<unknown>> = {
         todo: async (item) => {
-            const made = await api.post<{ itemId?: unknown } | null>("/api/v2/todo/items/", {
-                correlation_id: item.id,
-                team_id: teamId,
-                local_date: item.day,
-                title: titleOf(item.text),
-                notes: bodyOf(item),
-                category_id: null,
-                parent_item_id: null,
-                sort_order: 0,
+            const add = (tag: number | null) =>
+                api.post<{ itemId?: unknown } | null>("/api/v2/todo/items/", {
+                    correlation_id: item.id,
+                    team_id: teamId,
+                    local_date: item.day,
+                    title: titleOf(item.text),
+                    notes: bodyOf(item),
+                    category_id: tag,
+                    parent_item_id: null,
+                    sort_order: 0,
+                });
+            const made = await add(item.tagId ?? null).catch((error: unknown) => {
+                // Its tag may have been deleted since it was written: the words matter more.
+                if (item.tagId && error instanceof ApiError && error.status === 400) {
+                    return add(null);
+                }
+                throw error;
             });
             return made?.itemId;
         },
