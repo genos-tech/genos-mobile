@@ -1118,6 +1118,7 @@ export const ar: Messages = {
             delete: "حذف الملاحظة",
             deleteTitle: "حذف «{name}»؟",
             deleteBody: "ستُحذف لكل من يمكنه فتحها. لا يمكن التراجع عن هذا.",
+            notDeletedOffline: "لم تُحذف الملاحظة. أنت غير متصل.",
             toTeamTitle: "النقل إلى «{name}»؟",
             toTeamBody: "سيتمكن كل من يفتح ذلك المجلد من قراءة الملاحظة.",
             moveThere: "نقل",

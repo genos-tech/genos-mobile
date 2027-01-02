@@ -1118,6 +1118,7 @@ export const es: Messages = {
             deleteTitle: "¿Eliminar «{name}»?",
             deleteBody:
                 "Se elimina para todas las personas que pueden abrirla. No se puede deshacer.",
+            notDeletedOffline: "La nota no se ha eliminado. No tienes conexión.",
             toTeamTitle: "¿Mover a «{name}»?",
             toTeamBody: "Todas las personas que puedan abrir esa carpeta podrán leer la nota.",
             moveThere: "Mover",

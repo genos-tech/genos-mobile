@@ -1119,6 +1119,7 @@ export const fr: Messages = {
             deleteTitle: "Supprimer « {name} » ?",
             deleteBody:
                 "Elle est supprimée pour toutes les personnes qui peuvent l’ouvrir. Cette action est irréversible.",
+            notDeletedOffline: "La note n’a pas été supprimée. Vous êtes hors ligne.",
             toTeamTitle: "Déplacer vers « {name} » ?",
             toTeamBody:
                 "Toutes les personnes qui peuvent ouvrir ce dossier pourront lire la note.",

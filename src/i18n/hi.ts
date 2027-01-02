@@ -1117,6 +1117,7 @@ export const hi: Messages = {
             deleteTitle: "“{name}” हटाएँ?",
             deleteBody:
                 "इसे खोल सकने वाले सभी लोगों के लिए यह हट जाएगा। इसे वापस नहीं लाया जा सकता।",
+            notDeletedOffline: "नोट मिटाया नहीं गया। आप ऑफ़लाइन हैं।",
             toTeamTitle: "“{name}” में ले जाएँ?",
             toTeamBody: "उस फ़ोल्डर को खोल सकने वाले सभी लोग यह नोट पढ़ सकेंगे।",
             moveThere: "ले जाएँ",
