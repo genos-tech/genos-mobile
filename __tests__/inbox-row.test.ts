@@ -3,7 +3,6 @@ import { ja } from "@/i18n/ja";
 import {
     activityRow,
     type ChatNames,
-    isRecommended,
     questionTarget,
     requestRow,
     spoken,
@@ -95,6 +94,22 @@ test("what happened outside a chat: tasks and notes", () => {
     );
 });
 
+test("a task is named by its title when the server sends it, cut when long", () => {
+    const on = (meta: Row) =>
+        activity("a", {
+            channelId: null,
+            message: null,
+            surfaceType: 5,
+            activityType: 1,
+            meta: { displayId: "KSK-207", taskId: 207, isComment: true, ...meta },
+        });
+    expect(says(on({ taskTitle: "Hours" }))).toBe("Ben Okafor commented on Hours");
+    expect(says(on({ taskTitle: "" }))).toBe("Ben Okafor commented on KSK-207");
+    const long = says(on({ taskTitle: "Opening hours ".repeat(8) }));
+    expect(long).toMatch(/^Ben Okafor commented on Opening hours .*…$/);
+    expect(long.length).toBeLessThanOrEqual("Ben Okafor commented on ".length + 48);
+});
+
 test("a reaction, a photo, a deleted message and a person who left", () => {
     expect(says(activity("a", { activityType: 2, meta: { emoji: "🎉" } }))).toBe(
         "Ben Okafor reacted 🎉 to your message"
@@ -114,6 +129,24 @@ test("a row written through an AI app says which, and no other row changes", () 
     for (const via of [undefined, null, {}, { kind: "oauth" }, { app: "toString" }, { app: 7 }]) {
         expect(row(through(via))).not.toHaveProperty("via");
     }
+});
+
+test("what the person's own AI app wrote is said of the app, as the push says it", () => {
+    const own = (via: unknown, over: Row = {}) =>
+        activity("a", { actor: { userId: "me", userName: "Mika" }, meta: { via }, ...over });
+    const claude = row(own({ kind: "oauth", app: "claude" }));
+    expect(spoken(claude.sentence)).toBe("Claude mentioned you in Kiosk launch");
+    expect(claude.picture).toEqual({ ai: "claude" });
+    // Named already, so nothing says it twice.
+    expect(claude).not.toHaveProperty("via");
+    expect(claude).not.toHaveProperty("viaApp");
+    const unknown = row(own({ kind: "api_key" }));
+    expect(spoken(unknown.sentence)).toBe("Your AI app mentioned you in Kiosk launch");
+    expect(unknown.picture).toBe("app");
+    // By hand it is the person, and so is another person's app.
+    expect(says(own(undefined))).toBe("Mika mentioned you in Kiosk launch");
+    const theirs = activity("a", { meta: { via: { kind: "oauth", app: "claude" } } });
+    expect(says(theirs)).toBe("Ben Okafor mentioned you in Kiosk launch");
 });
 
 test("a close that no person made is Genos's, with its mark", () => {
@@ -232,10 +265,15 @@ test("requests name the person and the thing, also older ones without a sender",
     expect(claim).toMatchObject({ about: "7 days left", target: null });
 });
 
-test("a question opens its comment, and the recommended option is found in any case", () => {
-    const asked = toQuestion(question(31, { recommendation: " 80 MM " }))!;
+test("a question opens its comment, and takes the recommended option from the server", () => {
+    const why = "80 mm: it fits the till";
+    const asked = toQuestion(question(31, { recommendation: why, recommended_option: "80 mm" }))!;
     expect(questionTarget(asked)).toEqual({ app: { screen: "task", id: "198", commentId: "31" } });
-    expect(asked.options.filter((option) => isRecommended(asked, option))).toEqual(["80 mm"]);
+    expect(asked).toMatchObject({ recommendation: why, recommendedOption: "80 mm" });
+    // Not sure, or a server that does not say: the phone does not guess.
+    for (const recommended_option of [null, undefined]) {
+        expect(toQuestion(question(31, { recommended_option }))!.recommendedOption).toBeNull();
+    }
 });
 
 test("what an AI app did is said as on the web, and opened", () => {
@@ -243,7 +281,7 @@ test("what an AI app did is said as on the web, and opened", () => {
         activity("a", { activityType: 6, surfaceType: 10, channelId: null, message: null, meta });
     const task = { displayId: "KSK-1", title: "Order paper", projectId: 4, taskId: 1 };
     const one = did({ app: "Claude", verb: "created", kind: "task", count: 1, items: [task] });
-    expect(says(one)).toBe("Claude created task KSK-1 Order paper");
+    expect(says(one)).toBe("Claude created task Order paper");
     // It stands out as the name of a person does.
     expect(row(one).sentence).toMatchObject({ before: "", name: "Claude" });
     // Also where a mark for the direction stands in front, as in Arabic.
@@ -256,7 +294,7 @@ test("what an AI app did is said as on the web, and opened", () => {
         },
     };
     expect(row(one, turned).sentence).toMatchObject({ before: "\u200F", name: "Claude" });
-    expect(says(one, ja)).toBe("Claude がタスク KSK-1 Order paper を作成しました");
+    expect(says(one, ja)).toBe("Claude がタスク Order paper を作成しました");
     expect(row(one)).toMatchObject({ text: "", target: { app: { screen: "task", id: "1" } } });
     const two = did({
         app: "Claude",
@@ -274,7 +312,7 @@ test("what an AI app did is said as on the web, and opened", () => {
         kind: "comment",
         items: [{ ...task, id: 31 }],
     });
-    expect(says(comment)).toBe("Claude commented on KSK-1");
+    expect(says(comment)).toBe("Claude commented on Order paper");
     expect(row(comment).target).toEqual({
         app: { screen: "task", id: "1", commentId: "31", projectId: "4" },
     });
@@ -287,6 +325,10 @@ test("what an AI app did is said as on the web, and opened", () => {
     });
     expect(says(gone)).toBe("Claude deleted note Old");
     expect(row(gone).target).toBeNull();
+    // A deleted task keeps its row, so its notice still opens it (MIP-4324).
+    const dropped = did({ app: "Claude", verb: "deleted", kind: "task", items: [task] });
+    expect(says(dropped)).toBe("Claude deleted task Order paper");
+    expect(row(dropped).target).toMatchObject({ app: { screen: "task", id: "1" } });
     expect(says(did({ verb: "revoked", kind: "app", action: "leaked_key" }))).toMatch(
         /^GitHub found/
     );
@@ -320,4 +362,15 @@ test("a repeat that stopped is worded by the app, which names no plan", () => {
     expect(row(stored, ja).text).not.toMatch(/プラン/);
     const nameless = { ...stored, itemOptionals: { kind: "task_repeat", reason: "no_tasks" } };
     expect(row(nameless).text).toBe("");
+});
+
+test("a task's card that says only the title is not said twice", () => {
+    const card = (bodyText: string) =>
+        activity("a", {
+            activityType: 1,
+            message: message({ taskId: 207, body: [], bodyText }),
+            meta: { taskClosed: true, displayId: "KSK-207", taskTitle: "Hours" },
+        });
+    expect(row(card("Hours")).text).toBe("");
+    expect(row(card("Hours: done")).text).toBe("Hours: done");
 });

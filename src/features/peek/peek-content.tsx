@@ -20,14 +20,14 @@ import { useNotes } from "@/features/notes/use-notes";
 import { useFolds } from "@/features/safety/use-folds";
 import { useBlockedIds } from "@/features/safety/use-safety";
 import { useSessionState } from "@/features/session/session";
-import { PriorityBars, priorityName, StatusIcon } from "@/features/tasks/status";
+import { PriorityBars, priorityName, StatusIcon, statusWord } from "@/features/tasks/status";
 import { TaskSkeleton } from "@/features/tasks/task-skeleton";
 import { usePage } from "@/features/tasks/use-tasks";
 import { chatPicture } from "@/features/pictures/use-picture";
 import { useMessages } from "@/i18n";
 import { daysBetween, useTimes } from "@/i18n/time";
 import { useToday } from "@/platform/use-today";
-import { colors, spacing, useIconScale } from "@/theme";
+import { colors, spacing, useIconScale, useLargeText } from "@/theme";
 import { plainText, readBody } from "@shared/body";
 import { bodyMarks } from "@shared/marks";
 import { chatName } from "@shared/chat-row";
@@ -97,6 +97,7 @@ function Frame({
     children: ReactNode;
 }) {
     const { onHeight, low } = use(Sheet);
+    const large = useLargeText();
     const [top, setTop] = useState(0);
     const [body, setBody] = useState(0);
     useEffect(() => {
@@ -135,6 +136,8 @@ function Frame({
                     <View style={{ flexShrink: 0, minHeight: "100%" }}>
                         <View
                             testID="looked-into"
+                            // At large text the last line met the sheet's round corner.
+                            style={large && { paddingBottom: spacing.lg }}
                             onLayout={({ nativeEvent }) => setBody(nativeEvent.layout.height)}
                         >
                             {children}
@@ -151,12 +154,9 @@ function Head({ mark, title, detail }: { mark: ReactNode; title: string; detail?
         <>
             {mark}
             <View style={{ flex: 1 }}>
-                <EmojiText
-                    variant="headline"
-                    numberOfLines={2}
-                    accessibilityRole="header"
-                    text={title}
-                />
+                <ThemedText variant="headline" numberOfLines={2} accessibilityRole="header">
+                    {title}
+                </ThemedText>
                 {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
             </View>
         </>
@@ -395,7 +395,7 @@ function TaskPeek({ id }: { id: string }) {
             <View style={{ gap: spacing.sm, padding: spacing.md }}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
                     <ThemedText variant="secondary">
-                        {statusName(task, page.value.statuses)}
+                        {statusWord(statusName(task, page.value.statuses), t)}
                     </ThemedText>
                     {task.priority ? (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -493,7 +493,11 @@ function NotePeek({ peek }: { peek: Extract<Peek, { kind: "note" }> }) {
         >
             <View style={{ padding: spacing.md, gap: spacing.sm }}>
                 {peek.words.filter(Boolean).map((words, index) => (
-                    <EmojiText key={index} variant={index ? "body" : "secondary"} text={words} />
+                    <EmojiText
+                        key={index}
+                        variant={index ? "body" : "secondary"}
+                        text={index ? words : [{ text: words, plain: true }]}
+                    />
                 ))}
             </View>
         </Frame>

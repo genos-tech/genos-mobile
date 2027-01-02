@@ -144,9 +144,7 @@ test("shows what waits, what runs and what was picked up", async () => {
     expect(screen.getByText("Test the printer")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Finished, 0" })).toBeDisabled();
 
-    // The planned ones: three, then all.
-    expect(screen.queryByText("Planned 4")).toBeNull();
-    await press(/^Show all/);
+    // Four planned: a row that would show one more is that one instead.
     expect(screen.getByText("Planned 4")).toBeOnTheScreen();
 
     // A tap opens a task's updates, and from there the task.
@@ -170,16 +168,16 @@ test("a person without an AI app is told what this is for", async () => {
     const open = jest.spyOn(Linking, "openURL").mockImplementation(async () => {});
     await setup(board(nothing(false)));
     // Without one the Inbox opens as it always did.
-    expect(screen.queryByText("See what Claude works on, without asking")).toBeNull();
+    expect(screen.queryByText("See what your AI app works on, without asking")).toBeNull();
     await press("Agent work");
-    expect(screen.getByText("See what Claude works on, without asking")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("link", { name: "Connect Claude" }));
+    expect(screen.getByText("See what your AI app works on, without asking")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("link", { name: "Connect your AI" }));
     expect(open).toHaveBeenCalledWith("https://genosai.dev/first-steps");
 });
 
 test("opens on Agent work for a person with an AI app, and says when there is nothing", async () => {
     await setup(board(nothing(true)));
-    expect(screen.getByText("No agent work to show right now.")).toBeOnTheScreen();
+    expect(screen.getByText("What your AI apps work on shows up here.")).toBeOnTheScreen();
 });
 
 test("a failed read says so, and can be tried again", async () => {
@@ -195,12 +193,12 @@ test("a failed read says so, and can be tried again", async () => {
     await press("Agent work");
     works = true;
     await press("Try again");
-    expect(screen.getByText("No agent work to show right now.")).toBeOnTheScreen();
+    expect(screen.getByText("What your AI apps work on shows up here.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 test("what was chosen holds, whatever the server says", async () => {
     await setup(board(nothing(true)));
     await press("Updates");
-    expect(screen.queryByText("No agent work to show right now.")).toBeNull();
+    expect(screen.queryByText("What your AI apps work on shows up here.")).toBeNull();
 });

@@ -10,6 +10,9 @@ const light = {
     raised: "#ffffff",
     fill: "#f0eef4",
     fill2: "#e6e3ec",
+    /** A button that is not the main one. In the dark one step above `fill`, which has almost no
+     *  edge on a card. */
+    buttonFill: "#f0eef4",
     /**
      * `fill` as a tint, for code in the message field: its library draws an opaque ground at 40%,
      * which all but hides it.
@@ -34,8 +37,6 @@ const light = {
     accentText: "#7c3aed",
     /** The ground of what is chosen in a control of the system, which writes on it in white. */
     pick: "#7c3aed",
-    /** The words of the main button of a bar while it cannot be used. */
-    disabledTitle: "#ffffff",
     selectedTab: "#7c3aed",
     accentSubtle: "rgba(124,58,237,0.1)",
     danger: "#b91c1c",
@@ -68,6 +69,7 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         raised: "#25222a",
         fill: "#25222a",
         fill2: "#332f39",
+        buttonFill: "#37333f",
         fieldFill: "rgba(213,203,225,0.12)",
         sheetFill: "#332f39",
         segment: "#5a5563",
@@ -82,7 +84,6 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         onAccent: "#ffffff",
         accentText: "#a78bfa",
         pick: "#8b5cf6",
-        disabledTitle: "#8f8b97",
         selectedTab: "#c4b5fd",
         accentSubtle: "rgba(124,58,237,0.24)",
         danger: "#f87171",

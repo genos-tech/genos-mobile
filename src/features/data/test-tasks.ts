@@ -2,6 +2,7 @@
  * Invented tasks for the pictures of the simulator check. Like the invented chats, they are never
  * part of a release: `scripts/check-bundle.mjs` proves it.
  */
+import { AI_APP, AI_APP_ID } from "@shared/ai-asks";
 import { getLocales } from "expo-localization";
 import { Settings } from "react-native";
 
@@ -310,17 +311,68 @@ export async function fillWithTestTasks(
         }),
         statuses: [],
     };
+    if (shape === "asks") Object.assign(page, askTalk(page.comments, me, daniel, now));
     await store.putTaskPage(`task:${mine[2]!.id}`, at, page);
-    // The milestone's own page, for the picture of its star.
-    if (Settings.get("genosTestStar") === "milestone") {
-        const task = {
-            ...page.task,
-            ...milestone,
-            milestone: null,
-            tags: [],
-            links: [],
-            files: [],
-        };
-        await store.putTaskPage(`task:${milestone.id}`, at, { ...page, task, comments: [] });
-    }
+    // The milestone's own page: one works on it, and one helps.
+    const own = {
+        ...page.task,
+        ...milestone,
+        milestone: null,
+        tags: [],
+        links: [],
+        files: [],
+        assignees: [daniel.name],
+        assigneePeople: [daniel],
+        collaborators: [me],
+    };
+    await store.putTaskPage(`task:${milestone.id}`, at, { ...page, task: own, comments: [] });
+}
+
+/** Comments that ask an AI app, one in each state, and a teammate's. */
+function askTalk(
+    comments: TaskPage["comments"],
+    me: Person,
+    other: Person,
+    now: number
+): Pick<TaskPage, "comments" | "asks"> {
+    const words =
+        language() === "ja"
+            ? [
+                  "エクスポートが遅い理由を調べて",
+                  "空のファイルのテストを追加して",
+                  "進捗バーの続きを起票して",
+                  "リリースノートを下書きして",
+              ]
+            : [
+                  "check why the export is slow.",
+                  "add a test for an empty file.",
+                  "file the follow-up for the progress bar.",
+                  "draft the release note.",
+              ];
+    const mention = { type: "mention", props: { userId: AI_APP_ID, userName: AI_APP.name } };
+    const states = ["done", "seen", "waiting", "waiting"] as const;
+    return {
+        comments: words.map((line, index) => ({
+            ...comments[0]!,
+            id: index + 1,
+            by: index === 3 ? other : me,
+            at: now - (4 - index) * 10 * MINUTE,
+            reactions: [],
+            body: [{ type: "paragraph", content: [mention, { type: "text", text: ` ${line}` }] }],
+        })),
+        asks: {
+            supported: true,
+            asks: states.map((state, index) => ({
+                id: index + 1,
+                commentId: index + 1,
+                askerName: index === 3 ? other.name : me.name,
+                mine: index !== 3,
+                state,
+                seenAt: state === "waiting" ? null : now - 8 * MINUTE,
+                seenApp: state === "waiting" ? null : ("claude" as const),
+                doneAt: state === "done" ? now - 5 * MINUTE : null,
+                doneApp: state === "done" ? ("claude" as const) : null,
+            })),
+        },
+    };
 }

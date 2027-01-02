@@ -167,17 +167,25 @@ function Line({
     icon,
     color,
     text,
+    onPress,
     children,
 }: {
     icon: SymbolViewProps["name"];
     color: typeof colors.ok;
     text: string;
+    /** The line opens what it names. */
+    onPress?: () => void;
     children?: React.ReactNode;
 }) {
     return (
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
             <SymbolView name={icon} tintColor={color} size={20} />
-            <ThemedText variant="secondary" style={{ flex: 1 }}>
+            <ThemedText
+                variant="secondary"
+                accessibilityRole={onPress ? "link" : undefined}
+                onPress={onPress}
+                style={[{ flex: 1 }, onPress && { color: colors.accentText }]}
+            >
                 {text}
             </ThemedText>
             {children}
@@ -222,8 +230,10 @@ function Change({
 }) {
     const t = useMessages().ask.undo;
     const made: Record<string, string> = t.made;
-    const change = made[step.tool] ?? t.made.other;
-    const { state, did, why } = step;
+    const { state, did, why, task } = step;
+    const change = task
+        ? format(t.made.named, { name: task.title })
+        : (made[step.tool] ?? t.made.other);
     if (state === "undone") {
         const said = did ? t.done[did] : t.done.plain;
         return (
@@ -245,6 +255,18 @@ function Change({
             icon={failed ? "exclamationmark.circle" : "checkmark.circle"}
             color={failed ? colors.danger : colors.ok}
             text={failed ? t.why.failed : change}
+            onPress={
+                task && !failed
+                    ? () =>
+                          openTarget({
+                              app: {
+                                  screen: "task",
+                                  id: task.id,
+                                  ...(task.projectId && { projectId: task.projectId }),
+                              },
+                          })
+                    : undefined
+            }
         >
             <Button
                 small

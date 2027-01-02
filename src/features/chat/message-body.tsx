@@ -144,7 +144,7 @@ function Runs({
 
 function Marked({ mark, children }: { mark: ReactNode; children: ReactNode }) {
     return (
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.sm }}>
             {mark}
             <View style={{ flex: 1 }}>{children}</View>
         </View>
@@ -192,12 +192,17 @@ function TextBlock({ block }: { block: Extract<Block, { kind: "text" }> }) {
             return (
                 <Marked
                     mark={
-                        <LineSymbol
-                            name={block.checked ? "checkmark.square.fill" : "square"}
-                            tintColor={block.checked ? colors.accentText : colors.textSecondary}
-                            size={20}
-                            style={{ marginTop: 1 }}
-                        />
+                        // The empty mark is one line of the words high, at every text size.
+                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                            <Mark>{"\u200B"}</Mark>
+                            <LineSymbol
+                                name={block.checked ? "checkmark.square.fill" : "square"}
+                                tintColor={
+                                    block.checked ? colors.accentText : colors.textSecondary
+                                }
+                                size={20}
+                            />
+                        </View>
                     }
                 >
                     <Runs content={content} />

@@ -20,6 +20,7 @@ features/notes/use-note-actions data.notes.anew data.noteActions.remove data.not
 features/safety/actions safety.block safety.unblock
 features/tasks/use-attach server.removeLink server.removeFile
 features/tasks/use-custom-fields server.setValue tasks.relate
+features/tasks/use-edits server.setMilestoneAssignee tasks.relate
 features/tasks/use-outsiders data.projectAdmin.add
 features/tasks/use-relations server.move server.block server.unblock tasks.relate tasks.refresh
 features/tasks/use-task-actions tasks.remove tasks.ask server.addNote
@@ -54,6 +55,7 @@ features/safety/person-safety safety.unblock
 features/safety/report-screen safety.report
 features/session/sign-in server.secondStep server.passkeyRequest server.passkey server.browserStartUrl
 features/session/welcome-screen door.start
+features/teams/own-team door.start door.create
 features/tasks/comment-field tasks.comment
 features/tasks/new-milestone-screen tasks.addMilestone
 features/tasks/repeat-screen tasks.ask server.pauseRepeat server.setRepeat server.stopRepeat
@@ -89,7 +91,8 @@ features/chat/use-thread-links links.mute
 features/inbox/inbox-screen inbox.mark inbox.markAll inbox.takeBack
 features/inbox/use-inbox inbox.answer inbox.decide
 features/notes/use-note-favorites does.star
-features/tasks/use-comment-actions tasks.react tasks.deleteComment data.flags.flag data.flags.unflag data.flags.complete
+features/chat/chat-ask-line data.chatAsks.act
+features/tasks/use-comment-actions tasks.react tasks.deleteComment tasks.askAct data.flags.flag data.flags.unflag data.flags.complete
 features/tasks/use-edits tasks.change
 features/tasks/use-task-actions server.mute
 features/tasks/use-task-swipe tasks.change
@@ -126,6 +129,7 @@ features/links/linked-message data.linked
 features/notes/use-note-actions data.noteActions.facts data.noteCopies.refresh
 features/safety/blocked-screen safety.refresh
 features/safety/report-request inbox.refresh
+features/tasks/task-head inbox.refresh
 features/tasks/history-screen tasks.ask server.history
 features/tasks/project-screen tasks.refresh
 features/tasks/repeat-screen server.repeat

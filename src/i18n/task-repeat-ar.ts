@@ -9,6 +9,8 @@ export const taskRepeatAr: typeof taskRepeatEn = {
     monthly: "شهريًا",
     onDays: "في هذه الأيام",
     onDay: "في اليوم",
+    dayValue: "{day}",
+    pauseSwitch: "إيقاف مؤقت",
     createIt: "وقت الإنشاء",
     onThatDay: "في اليوم نفسه",
     daysBefore:

@@ -1,28 +1,30 @@
-/** The words of huddles. The web app's, but for what is done with a finger. */
+/** The words of calls (a huddle in the code). The web app's, but for what is done with a finger. */
 export const huddleEn = {
-    /** The headset in a chat, and the bar over its messages. */
-    start: "Start huddle",
+    /** The phone sign in a chat, and the bar over its messages. */
+    start: "Start call",
     join: "Join",
-    joinLabel: "Join huddle, {count, plural, one {# person} other {# people}} in it",
+    joinLabel: "Join call, {count, plural, one {# person} other {# people}} in it",
     openCall: "Open the call",
-    full: "This huddle is full ({count, plural, one {# person} other {# people}})",
-    live: "Huddle, {count, plural, one {# person} other {# people}} in it",
+    /** On the mark of the running call. */
+    backToCall: "Back to call",
+    full: "This call is full ({count, plural, one {# person} other {# people}})",
+    live: "Call, {count, plural, one {# person} other {# people}} in it",
     /** The window before a huddle. */
     preview: {
-        startTitle: "Start a huddle",
-        joinTitle: "Join the huddle",
+        startTitle: "Start a call",
+        joinTitle: "Join the call",
         joining: "Joining…",
         start: "Start",
         join: "Join",
         cancel: "Cancel",
         cameraOff: "Your camera is off",
         micOff: "Your microphone is off",
-        leaves: "You leave the huddle in {chat}.",
+        leaves: "You leave the call in {chat}.",
     },
     /** The page of settings. */
     settings: {
-        title: "Huddles",
-        open: "Huddle settings",
+        title: "Calls",
+        open: "Call settings",
         joining: "When you start or join",
         joinMicrophone: "Join with your microphone on",
         joinCamera: "Join with your camera on",
@@ -31,7 +33,7 @@ export const huddleEn = {
             "Off: you hear the others at your ear, as in a phone call. Headphones always come first.",
         preview: "Check before you join",
         previewHelp:
-            "Show the window with your picture when you join. Starting a huddle always shows it.",
+            "Show the window with your picture when you join. Starting a call always shows it.",
         camera: "Camera",
         side: "Camera at the start",
         sides: {
@@ -56,11 +58,11 @@ export const huddleEn = {
         },
         backgroundHelp:
             "The background is made on this phone: no picture goes to another service. It changes at once.",
-        nextTime: "A change counts from your next huddle.",
+        nextTime: "A change counts from your next call.",
         ringing: "Ringing and notices",
         ring: "Ring when someone calls you in a direct message",
         ringHelp: "Off: the call still shows in Genos, with no sound and no notification.",
-        start: "Tell you when a huddle starts in a group or channel",
+        start: "Tell you when a call starts in a group or channel",
         everywhere: "These two count on all your devices.",
         off: "Your notification settings turn these off.",
         notifications: "Notification settings",
@@ -93,7 +95,7 @@ export const huddleEn = {
         go: "Continue",
         stop: "Stop sharing",
         on: "You are sharing your screen",
-        noCall: "Open a huddle in Genos first. Then share your screen.",
+        noCall: "Open a call in Genos first. Then share your screen.",
         failed: "Your screen could not be shared. Try again.",
     },
     /** Emoji on one's own picture for a moment, and a hand that stays up. */
@@ -122,11 +124,13 @@ export const huddleEn = {
     },
     /** The tasks and notes that people put on the call. */
     things: {
-        title: "On the call",
-        shown: "On the call: {title}",
+        title: "Shared in this call",
+        shown: "Shared in this call: {title}",
         put: "Put on the call",
         putDone: "Everyone in the call can open it now",
         takeOff: "Take off the call",
+        /** Asked before taking off what somebody else put there. */
+        askTakeOff: "Remove for everyone?",
         takenOff: "Taken off the call",
         failed: "That did not work. Try again.",
         taskBy: "Task · from {name}",
@@ -145,7 +149,9 @@ export const huddleEn = {
         isCalling: "is calling you",
         isCallingInto: "is calling you into {chat}",
         calling: "{name} is calling you",
-        missed: "Missed huddle",
+        missed: "Missed call",
+        /** Under the name, while the call one missed still runs. */
+        running: "The call is still running",
         join: "Join",
         notNow: "Not now",
         callBack: "Call back",
@@ -161,7 +167,7 @@ export const huddleEn = {
         lost: "Connection lost. Reconnecting…",
         lostStopped: "Connection lost.",
         rejoin: "Rejoin",
-        moved: "This huddle is on your other device",
+        moved: "This call is on your other device",
         moveHere: "Move it here",
         tryAgain: "Try again",
         settings: "Open Settings",
@@ -182,29 +188,29 @@ export const huddleEn = {
         },
     },
     over: {
-        ended: "The huddle ended.",
+        ended: "The call ended.",
         notConnected: "Couldn’t connect to the call. Try another network.",
         removed:
-            "You were taken out of the huddle. If you are still in the chat, you can join again.",
-        alone: "The huddle ended: you were alone for 10 minutes.",
+            "You were taken out of the call. If you are still in the chat, you can join again.",
+        alone: "The call ended: you were alone for 10 minutes.",
     },
     refused: {
-        full: "This huddle is full.",
-        unavailable: "Huddles do not work right now. Try again in a minute.",
-        minutesUsed: "The huddle minutes for this month are used up. New ones come on the 1st.",
+        full: "This call is full.",
+        unavailable: "Calls do not work right now. Try again in a minute.",
+        minutesUsed: "The call minutes for this month are used up. New ones come on the 1st.",
         myMinutesUsed:
-            "You have used your huddle minutes for this month. New ones come on the 1st (UTC).",
+            "You have used your call minutes for this month. New ones come on the 1st (UTC).",
         starterMinutesUsed:
-            "The person who started this huddle has used up their minutes for this month. New ones come on the 1st (UTC).",
-        onlyJoin: "You can join huddles that others start, but not start one yourself.",
-        notInPlan: "Huddles are not available in this team.",
-        ended: "This huddle just ended. Tap the headset to start a new one.",
-        demo: "Huddles are not available in the demo.",
-        selfChat: "A huddle needs somebody else in the chat.",
-        archived: "This chat is archived. Restore it to start a huddle.",
+            "The person who started this call has used up their minutes for this month. New ones come on the 1st (UTC).",
+        onlyJoin: "You can join calls that others start, but not start one yourself.",
+        notInPlan: "Calls are not available in this team.",
+        ended: "This call just ended. Tap the call button to start a new one.",
+        demo: "Calls are not available in the demo.",
+        selfChat: "A call needs somebody else in the chat.",
+        archived: "This chat is archived. Restore it to start a call.",
         notInChat: "You are no longer in this chat.",
         tooManyTries: "Too many tries. Wait a minute, then try again.",
         unreachable: "Genos can’t be reached. Check your connection, then try again.",
-        failed: "The huddle did not open. Try again.",
+        failed: "The call did not open. Try again.",
     },
 };

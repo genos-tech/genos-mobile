@@ -1,6 +1,6 @@
 /** What is read for "Agent work", and what the device keeps of it. */
 import { type Api, ApiError } from "@shared/api";
-import { createAgentBoard } from "@shared/agent-board";
+import { createAgentBoard, READ_LIMIT_MS } from "@shared/agent-board";
 
 const AT = "2026-12-24T09:00:00Z";
 const list = (items: object[]) => ({ items, total: items.length });
@@ -98,4 +98,29 @@ test("a server that does not answer leaves things as they were", async () => {
     expect(agents.get().tab).toBe("unknown");
     await agents.refresh();
     expect(agents.get()).toMatchObject({ status: "failed", offline: false, board: null });
+});
+
+test("the board is shown before the answers are there", async () => {
+    let give = (_: unknown) => {};
+    const slow = new Promise<unknown>((resolve) => (give = resolve));
+    const { agents } = setup((async (path: string) =>
+        path.startsWith("/api/v2/agent/") ? board : slow) as Api["get"]);
+    const reading = agents.refresh();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(agents.get().status).toBe("ready");
+    expect(agents.get().board!.active.total).toBe(1);
+    expect(agents.get().answered).toEqual([]);
+    give(questions);
+    await reading;
+    expect(agents.get().answered).toHaveLength(1);
+});
+
+test("a read that stays open too long counts as failed", async () => {
+    jest.useFakeTimers();
+    const { agents } = setup((() => new Promise(() => {})) as Api["get"]);
+    const reading = agents.refresh();
+    await jest.advanceTimersByTimeAsync(READ_LIMIT_MS);
+    await reading;
+    expect(agents.get().status).toBe("failed");
+    jest.useRealTimers();
 });

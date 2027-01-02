@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { StyleSheet } from "react-native";
 
+import { goToHuddle } from "@/features/huddle/open-huddle";
 import { Face } from "@/features/people/face";
 import { GroupScreen } from "@/features/people/group-screen";
 import { PersonScreen } from "@/features/people/person-screen";
@@ -11,6 +12,7 @@ import { createMentionGroups } from "@shared/mention-group";
 import { createProfilePictures } from "@shared/profile-pictures";
 import { createTeamProfiles } from "@shared/team-profile";
 
+import { chooseFrom, menuChoices } from "./helpers/menu";
 import { safetyOf } from "./helpers/safety";
 
 const mockData: Record<string, unknown> = {};
@@ -21,6 +23,12 @@ jest.mock("@/features/data/data", () => ({
     useDataState: () => ({ status: "ready", data: mockData }),
     retryData: jest.fn(),
 }));
+let mockCalls = false;
+jest.mock("@/features/huddle/huddle", () => ({
+    useHuddlesOn: () => mockCalls,
+    isLive: () => false,
+}));
+jest.mock("@/features/huddle/open-huddle", () => ({ goToHuddle: jest.fn() }));
 jest.mock("@/features/session/session", () => ({
     useSessionState: () => ({
         status: "signed-in",
@@ -39,7 +47,9 @@ jest.mock("expo-router", () => ({
     useRouter: () => ({ push: mockPush }),
     useIsFocused: () => mockFocused,
     Stack: {
-        Screen: () => null,
+        // What the page puts at the top of the screen is drawn, as the bar draws it.
+        Screen: ({ options }: { options?: { headerRight?: () => unknown } }) =>
+            options?.headerRight?.() ?? null,
         Toolbar: Object.assign(({ children }: { children: unknown }) => children, {
             Button: ({ children, onPress }: { children: string; onPress: () => void }) => {
                 const { Text } = jest.requireActual("react-native");
@@ -96,6 +106,7 @@ function serve(answers: Record<string, unknown>) {
     mockData.mentionGroups = groups;
     mockData.teamProfiles = createTeamProfiles({ store, api, teamId: "t1" });
     mockData.starter = { direct: jest.fn(async () => "c9") };
+    mockData.chats = { get: () => ({ chats: [] }), started: jest.fn(async () => "listed") };
     return { get, people, groups, kept, answers };
 }
 const list = (...members: object[]) => ({ data: { members } });
@@ -107,6 +118,7 @@ beforeEach(() => {
     mockFocused = true;
     mockKnowsOffline = false;
     mockOffline = false;
+    mockCalls = false;
 });
 
 test("a person's page is there from the phone's copy, and then as they are now", async () => {
@@ -122,6 +134,7 @@ test("a person's page is there from the phone's copy, and then as they are now",
     expect(screen.getByText("Lead designer · Online")).toBeOnTheScreen();
     expect(screen.getByText("Screens and signs")).toBeOnTheScreen();
     expect(screen.getByLabelText(/^Local time, .*Nairobi$/)).toBeOnTheScreen();
+    // Under the name, before anything else about them.
     expect(screen.getByLabelText("Status, Away")).toBeOnTheScreen();
     expect(screen.getByLabelText("Joined, Mar 4, 2025")).toBeOnTheScreen();
 });
@@ -342,11 +355,11 @@ test("the team's page shows its own people, who owns it, and leads to each", asy
     await settle();
     expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
     expect(screen.getByLabelText("Ben Okafor, Owner, Designer")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika Lund (you), Viewer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you), Member")).toBeOnTheScreen();
     // She works with the team and is in another one.
     expect(screen.queryByText("Clara")).toBeNull();
     expect(screen.getByLabelText("Created, Sep 2, 2024")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Mika Lund (you), Viewer"));
+    await fireEvent.press(screen.getByLabelText("Mika Lund (you), Member"));
     expect(router.push).toHaveBeenCalledWith("/person/me?name=Mika%20Lund");
     // The next time without a network it is there from the phone's copy.
     await screen.unmount();
@@ -355,7 +368,7 @@ test("the team's page shows its own people, who owns it, and leads to each", asy
     await render(<TeamScreen />);
     await settle();
     expect(screen.getByText("Kiosk Works")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Mika Lund (you), Viewer")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Mika Lund (you), Member")).toBeOnTheScreen();
 });
 
 test("a face opens its person, and one of nobody known does nothing", async () => {
@@ -411,4 +424,83 @@ test("on the page of a blocked person, Unblock is the big button and Message a r
     expect(screen.queryByRole("button", { name: "Unblock" })).toBeNull();
     expect(screen.getByRole("button", { name: "Block" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Message" })).toBeOnTheScreen();
+});
+
+test("Call opens the window of the direct chat with them, which is made when there is none", async () => {
+    mockCalls = true;
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const page = await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    const { direct } = mockData.starter as { direct: jest.Mock };
+    await fireEvent.press(screen.getByRole("button", { name: "Call" }));
+    await settle();
+    expect(direct).toHaveBeenCalledWith("ben");
+    expect((mockData.chats as { started: jest.Mock }).started).toHaveBeenCalledWith("c9");
+    expect(goToHuddle).toHaveBeenLastCalledWith("c9", { join: false });
+    // A chat that is here already is not asked for again.
+    direct.mockClear();
+    mockData.chats = {
+        get: () => ({ chats: [{ id: "c1", kind: 1, dmPartner: { userId: "ben" } }] }),
+    };
+    await page.rerender(<PersonScreen userId="ben" name="" />);
+    await fireEvent.press(screen.getByRole("button", { name: "Call" }));
+    await settle();
+    expect(direct).not.toHaveBeenCalled();
+    expect(goToHuddle).toHaveBeenLastCalledWith("c1", { join: false });
+});
+
+test("a call that cannot be opened is said under the buttons", async () => {
+    mockCalls = true;
+    const { people } = serve({ getTeamMembers: list(ben) });
+    await people.refresh();
+    mockData.starter = { direct: jest.fn().mockRejectedValue(new ApiError("offline")) };
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    await fireEvent.press(screen.getByRole("button", { name: "Call" }));
+    await settle();
+    expect(screen.getByText("The call could not be opened. Try again.")).toBeOnTheScreen();
+    expect(goToHuddle).not.toHaveBeenCalled();
+});
+
+test("there is no Call where nobody can be called: no calls, blocked, or oneself", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const none = () => expect(screen.queryByRole("button", { name: "Call" })).toBeNull();
+    const page = await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    none();
+    await page.unmount();
+    mockCalls = true;
+    const own = await render(<PersonScreen userId="me" name="" />);
+    await settle();
+    none();
+    await own.unmount();
+    const { safety } = await safetyOf({ blocked: [["ben", "Ben Okafor"]] });
+    mockData.safety = safety;
+    await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    none();
+    // Only the report is left at the top: unblocking is the big button.
+    expect(menuChoices("More")).toEqual(["Report person"]);
+    safety.stop();
+    delete mockData.safety;
+});
+
+test("report and block are at the top of a person's page too, not of one's own", async () => {
+    const { people } = serve({ getTeamMembers: list(ben, mika) });
+    await people.refresh();
+    const { safety } = await safetyOf();
+    mockData.safety = safety;
+    const page = await render(<PersonScreen userId="ben" name="" />);
+    await settle();
+    expect(menuChoices("More")).toEqual(["Report person", "Block"]);
+    await chooseFrom("More", "Block");
+    expect(router.push).toHaveBeenLastCalledWith("/block");
+    await page.unmount();
+    await render(<PersonScreen userId="me" name="" />);
+    await settle();
+    expect(screen.queryByLabelText("More", { includeHiddenElements: true })).toBeNull();
+    safety.stop();
+    delete mockData.safety;
 });

@@ -1,4 +1,5 @@
 /** Turns typed text into the web editor's block format, and back. */
+import { savedName } from "./ai-asks";
 import { readBody, type RefWords } from "./body";
 import { shortcode } from "./emoji";
 import { type Person, splitMentions } from "./mentions";
@@ -45,7 +46,7 @@ const named = (text: string, people: Person[], emoji: NamedPicture[]): Part[] =>
     splitMentions(text, people).flatMap((part): Part[] =>
         typeof part === "string"
             ? pictured(part, emoji)
-            : [{ type: "mention", props: { userId: part.userId, userName: part.name } }]
+            : [{ type: "mention", props: { userId: part.userId, userName: savedName(part) } }]
     );
 
 /** Addresses first: "https://example.com/@Ben" names nobody. */

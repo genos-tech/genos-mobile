@@ -39,7 +39,7 @@ function Mark() {
     return (
         <View
             pointerEvents="box-none"
-            style={{ position: "absolute", top: insets.top + BAR, end: spacing.md }}
+            style={{ position: "absolute", top: insets.top + BAR + spacing.sm, end: spacing.md }}
         >
             <Press
                 accessibilityRole="button"
@@ -71,19 +71,18 @@ function Mark() {
                     tintColor={colors.onAccent}
                     size={18}
                 />
-                {time ? (
-                    <ThemedText
-                        variant="callout"
-                        maxFontSizeMultiplier={1.6}
-                        style={{
-                            color: colors.onAccent,
-                            fontWeight: "600",
-                            fontVariant: ["tabular-nums"],
-                        }}
-                    >
-                        {time}
-                    </ThemedText>
-                ) : null}
+                <ThemedText
+                    variant="callout"
+                    maxFontSizeMultiplier={1.6}
+                    style={{
+                        color: colors.onAccent,
+                        fontWeight: "600",
+                        fontVariant: ["tabular-nums"],
+                    }}
+                >
+                    {/* In words: the symbol alone did not say that a tap leads back. */}
+                    {[t.backToCall, time].filter(Boolean).join(" ")}
+                </ThemedText>
             </Press>
         </View>
     );

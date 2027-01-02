@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { CardRow } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { openScreen } from "@/features/links/open-address";
-import { StatusIcon } from "@/features/tasks/status";
+import { StatusIcon, statusWord } from "@/features/tasks/status";
 import { useMessages } from "@/i18n";
 import { colors, MIN_TOUCH, spacing, useIconScale, useLargeText } from "@/theme";
 import type { ThreadNote, ThreadTask } from "@shared/thread-links";
@@ -26,7 +26,7 @@ export function ThreadLinkRows({ tasks, note }: { tasks: ThreadTask[]; note: Thr
                     first={index === 0}
                     last={!note && index === tasks.length - 1}
                     icon={<StatusIcon status={task.status} size={ICON * scale} />}
-                    label={`${t.chat.thread.openTask}: ${task.displayId} ${task.title || untitled}, ${task.status}`}
+                    label={`${t.chat.thread.openTask}: ${task.displayId} ${task.title || untitled}, ${statusWord(task.status, t)}`}
                     onPress={() => openScreen({ screen: "task", id: task.id })}
                 >
                     <ThemedText variant="secondary" style={{ fontVariant: ["tabular-nums"] }}>

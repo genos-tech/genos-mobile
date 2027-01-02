@@ -200,6 +200,9 @@ export const en = {
         done: "Done",
         showAll: "Show all {count}",
         allMessages: "Show all messages",
+        /** Nothing under one of the filters: the way to all of them. */
+        noneIn: "Nothing found for “{query}” in {scope}",
+        everywhere: "Search everything",
         /** A task asked for by its id. */
         named: {
             asking: "Looking for {id}…",
@@ -271,6 +274,23 @@ export const en = {
         markedAll: "{count} marked done",
         /** Above the list: everything, or only what was not seen. */
         filters: { all: "All", unread: "Unread" },
+        /** Narrowing the activities to one kind. `all` is every kind. */
+        kinds: {
+            button: "Filter",
+            all: "Everything",
+            mention: "Mentions",
+            comment: "Comments and replies",
+            assigned: "Tasks given to you",
+            reaction: "Reactions",
+            showAll: "Show everything",
+            markShown: "Mark all as done ({count})",
+            none: {
+                mention: "No mentions",
+                comment: "No comments or replies",
+                assigned: "No tasks given to you",
+                reaction: "No reactions",
+            },
+        },
         nothingUnread: {
             title: "Nothing unread",
             body: "You’ve seen everything here.",
@@ -294,6 +314,8 @@ export const en = {
         },
         /** The screen of a report or a digest. */
         read: {
+            tidyLeft: "{count} left.",
+            allTidy: "All tidy.",
             gone: "This report is gone",
             goneBody: "It is not in your inbox any more.",
             late: "Late",
@@ -359,6 +381,7 @@ export const en = {
                 mentionedIn: "{name} mentioned you in {place}",
                 replied: "{name} replied to your thread",
                 commented: "{name} commented on {place}",
+                yourApp: "Your AI app",
                 reacted: "{name} reacted {emoji} to your message",
                 assigned: "{name} assigned {place} to you",
                 assignedYou: "{place} was assigned to you",
@@ -395,6 +418,7 @@ export const en = {
                 statusMilestone: "set milestone {name} to {status}",
                 commented: "commented on {name}",
                 deletedComment: "deleted a comment on {name}",
+                deletedTask: "deleted task {name}",
                 deletedNote: "deleted note {name}",
                 deletedMilestone: "deleted milestone {name}",
                 deletedTodo: "deleted to-do {name}",
@@ -622,6 +646,8 @@ export const en = {
         reminderSet: "Reminder: {time}",
         addToTodo: "Add to To-Do",
         createTask: "Create task",
+        keepLater: "Keep for later…",
+        moreActions: "More…",
         messageFrom: "Message from {name}",
         /** Written before the link to a message, in a to-do, a task or a note. */
         source: {
@@ -642,7 +668,7 @@ export const en = {
         offline: "Offline. Flagged messages as of {time}",
         empty: {
             title: "No flagged messages",
-            body: "Flag important messages to find them later.",
+            body: "Hold a message, choose Keep for later, then Flag for later.",
         },
         failed: {
             title: "Couldn’t load your flagged messages",
@@ -667,7 +693,6 @@ export const en = {
         close: "Close",
         due: "Due date",
         /** Said after it happened, next to "Undo". */
-        closed: "{task} closed",
         reopened: "{task} reopened",
     },
     pick: {
@@ -738,6 +763,19 @@ export const en = {
         },
     },
     tasks: {
+        allDetails: "All details",
+        statusWords: {
+            Open: "Open",
+            WIP: "In progress",
+            Blocked: "Blocked",
+            Pending: "Pending",
+            Closed: "Closed",
+            Rejected: "Rejected",
+            Deleted: "Deleted",
+        },
+        deleteNamed: "Delete “{title}”?",
+        deleteBody: "Its sub-tasks, comments and files go with it. This app cannot bring it back.",
+        tagsNotLoaded: "The tags could not be loaded",
         plan: {
             views: "View",
             tasks: "Tasks",
@@ -845,7 +883,6 @@ export const en = {
         addOne: "Add…",
         openNamed: "Open “{title}”",
         removeNamed: "Remove “{title}”",
-        moreFields: "More fields",
         noneToChoose: "Nothing to choose from",
         save: "Save",
         someone: "A member",
@@ -897,6 +934,27 @@ export const en = {
             other: "Changed",
         },
         editTitle: "Edit title",
+        aiAsk: {
+            name: "AI app",
+            hint: "Whichever of yours opens this task",
+            waiting: "Waiting for your AI app",
+            seenBy: "Seen by {app} {time}",
+            doneBy: "Done by {app} {time}",
+            doneByYou: "Done {time}",
+            closed: "Closed with the task",
+            teammate: "Asked {name}’s AI app · {state}",
+            stateWaiting: "Waiting",
+            stateSeen: "Seen",
+            stateDone: "Done",
+            stateClosed: "Closed",
+            anApp: "your AI app",
+            done: "Mark done",
+            cancel: "Cancel request",
+            again: "Ask again",
+            chatHint: "Whichever of yours reads this chat",
+            actions: "Options for your request",
+            failed: "Not saved. Try again.",
+        },
         commentMenu: {
             editing: "Edit comment",
             open: "Options for {name}’s comment",
@@ -958,6 +1016,8 @@ export const en = {
         add: "Add a to-do",
         newWords: "New to-do",
         closeAdd: "Done",
+        addIt: "Add",
+        fromChat: "From a chat",
         clearTag: "Show all to-dos again",
         /** Said after it happened, next to "Undo". */
         done: "Done: {title}",
@@ -1082,6 +1142,7 @@ export const en = {
             delete: "Delete note",
             deleteTitle: "Delete “{name}”?",
             deleteBody: "It’s deleted for everyone who can open it. This can’t be undone.",
+            notDeletedOffline: "The note wasn’t deleted. You’re offline.",
             toTeamTitle: "Move to “{name}”?",
             toTeamBody: "Everyone who can open that folder can read the note.",
             moveThere: "Move",
@@ -1370,6 +1431,7 @@ export const en = {
             of: "Undo: {change}",
             undoing: "Undoing…",
             made: {
+                named: "Created “{name}”",
                 create_task: "Created a task",
                 update_task: "Changed a task",
                 add_comment: "Posted a comment",
@@ -1405,7 +1467,6 @@ export const en = {
         github: "Continue with GitHub",
         apple: "Sign in with Apple",
         passkey: "Sign in with a passkey",
-        newHere: "New to Genos?",
         create: "Create an account",
         opensBrowser: "Opens genosai.dev in the browser",
         ended: "Your session has ended. Sign in again.",
@@ -1497,12 +1558,17 @@ export const en = {
         loading: "Loading your teams",
         /** A new person's first workspace is made without a form. */
         settingUp: "Setting up your workspace",
-        notSetUp: "Your workspace could not be set up. Create a team here instead.",
+        notSetUp: "Your workspace could not be set up. Try again.",
         invited:
             "You were invited to a team. Tap the link in the invitation email, or put it in here.",
         /** For a server that cannot say which team it was. */
         asked: "You asked to join a team. It opens here once its owner agrees.",
         checkAgain: "Check again",
+        about: "Your work organizes itself.",
+        startOwn: "Start on my own",
+        invitation: "I have an invitation",
+        back: "Back",
+        ownName: "My workspace",
     },
     /** Join a team or create one: the ways the web has too. */
     joinTeam: {
@@ -1537,6 +1603,8 @@ export const en = {
         settings: "Settings",
         signOut: "Sign out",
         team: "Team",
+        aiApps: "AI apps",
+        noAiApps: "Not connected",
         support: {
             row: "Contact support",
             noMail: "This iPhone has no mail app set up. Write to this address.",
@@ -1599,7 +1667,7 @@ export const en = {
         old: "Offline. This is what was last read.",
         private: "Private",
         members: "Members",
-        roles: { owner: "Owner", editor: "Editor", viewer: "Viewer", guest: "Guest" },
+        roles: { owner: "Owner", editor: "Editor", viewer: "Member", guest: "Guest" },
         /** For a member of another team that shares the project. */
         from: "From {team}",
         details: "Details",
@@ -1620,7 +1688,7 @@ export const en = {
             taken: "Another project in this team already uses that name or code.",
             forbidden: "You can’t do this in this project any more.",
             roles: {
-                editor: "Can edit the project, change roles, and remove viewers",
+                editor: "Can edit the project, change roles, and remove members",
                 viewer: "Works in the project and can add people",
             },
             seen: "People you add can see the project’s tasks, notes and chat.",
@@ -1654,6 +1722,8 @@ export const en = {
         title: "Profile",
         message: "Message",
         noChat: "The chat could not be opened. Try again.",
+        call: "Call",
+        noCall: "The call could not be opened. Try again.",
         status: "Status",
         time: "Local time",
         joined: "Joined",
@@ -1713,7 +1783,6 @@ export const en = {
         name: "Name",
         jobTitle: "Job title",
         about: "About",
-        aboutHint: "**Bold**, _italic_, links and lists work.",
         save: "Save",
         saving: "Saving…",
         nameEmpty: "Name cannot be empty.",
@@ -1761,7 +1830,8 @@ export const en = {
         open: "Invite members",
         title: "Invite members",
         field: "Email addresses",
-        hint: "One or more. Each person gets a link for their address only.",
+        titleTo: "Invite to {team}",
+        hint: "One or more, with a space or comma between them. Each person gets a link for their address only.",
         send: "Send",
         sending: "Sending…",
         invalid: "Not an email address: {emails}",
@@ -1806,7 +1876,7 @@ export const en = {
             /** What a screen reader calls the menu of one person. */
             person: "Manage {name}",
             roles: {
-                editor: "Can edit the group, change roles, and remove viewers",
+                editor: "Can edit the group, change roles, and remove members",
                 viewer: "Can write and add people",
             },
             roleFailed: "Couldn’t change that member’s role.",
@@ -1848,7 +1918,9 @@ export const en = {
                 hard: "Delete permanently",
                 hardHint:
                     "Erases every message, reply, reaction, pin and file in this group. This cannot be undone.",
-                confirm: "Type the group’s name to confirm",
+                confirm: "Type “{name}” to delete it",
+                /** The title, once the group’s name is known. */
+                named: "Delete {name}?",
                 instead: "Archive instead",
                 failed: "Couldn’t delete the group. Please try again.",
             },
@@ -1875,7 +1947,7 @@ export const en = {
             title: "Add people",
             done: "Add",
             doing: "Adding…",
-            count: "{count} of {max} people",
+            count: "{chosen} chosen, room for {left} more",
             full: "This conversation has the maximum of {max} people.",
             history: "People you add can see earlier messages.",
             nobody: "Everyone in your team is already here",
@@ -1899,8 +1971,8 @@ export const en = {
             body: "It is read-only: no new messages until it is unarchived. Nothing has been removed.",
         },
         /** In the place of the message box. */
-        readOnly: "This group is archived. You can read it.",
-        readOnlyProject: "This project is archived. You can read it.",
+        readOnly: "This group is archived. Nobody can write here now.",
+        readOnlyProject: "This project is archived. Nobody can write here now.",
         hidden: "Messages older than {days} days are hidden.",
         shared: "{team} shared this chat with your team",
         external: "People from another team are in this chat",
@@ -1930,7 +2002,6 @@ export const en = {
     },
     calendar: {
         title: "Calendar",
-        allDays: "All days",
         noMoreToday: "No more events today",
         moreToday: "{count, plural, one {# more today} other {# more today}}",
         asOf: "as of {time}",
@@ -2009,6 +2080,8 @@ export const en = {
     },
     /** An assignee who is not in the project. */
     outsider: {
+        cannotSee: "{name} is not in this project and can’t see this task.",
+        inside: "In this project",
         mark: "Not in this project",
         addToProject: "Add to project",
         askMember: "Ask a member",

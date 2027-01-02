@@ -29,13 +29,13 @@ export const agentWorkEs: Strings<typeof agentWorkEn> = {
     pickedUpBy: "Recogida por {app} {time}",
     pickedUpByApp: "Recogida por tu app de IA {time}",
     openTask: "Abrir tarea",
-    quiet: "Ahora no hay trabajo del agente que mostrar.",
+    quiet: "Aquí aparece en qué trabajan tus apps de IA.",
     loadFailed: "No se pudo cargar el trabajo del agente",
     loadFailedBody: "Genos no respondió. No se ha perdido nada.",
     offlineBody: "Estás sin conexión. Aparecerá aquí cuando te conectes.",
     offline: "Sin conexión. A fecha de {time}",
-    introTitle: "Mira en qué trabaja Claude, sin preguntar",
+    introTitle: "Mira en qué trabaja tu app de IA, sin preguntar",
     introBody:
-        "Conecta Claude una vez. Después úsalo como siempre: las tareas, el progreso y las decisiones que registre aparecerán aquí.",
-    introButton: "Conectar Claude",
+        "Conecta tu app de IA una vez. Después úsala como siempre: las tareas, el progreso y las decisiones que registre aparecerán aquí.",
+    introButton: "Conecta tu IA",
 };

@@ -35,6 +35,7 @@ const CHOSEN = {
     part: "projects",
     chatFilter: "unread",
     inboxFilter: "unread",
+    inboxKind: "assigned",
     myTasks: "Blocked",
     projectFilters: { p3: "Closed" },
     projectViews: { p3: { part: "milestones", closed: true } },
@@ -44,6 +45,7 @@ const CHOSEN = {
     notes: { section: "team", folder: 12 },
     notesAll: { favorites: true, recent: false },
     showAll: ["notes:task:3"],
+    taskDetails: true,
 } as const;
 
 test("what was chosen is there again, and nothing else is kept", async () => {

@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 
 import { api, session } from "@/features/session/session";
 import { testDoor } from "@/features/session/test-session";
+import { useMessages } from "@/i18n";
 import { random } from "@/platform/browser";
 import { log } from "@/platform/log";
 import { apiUntil } from "@shared/api";
@@ -15,18 +16,24 @@ const isStill = (userId: string): boolean => {
 };
 
 /** For this person only: nothing that began for them goes on for whoever signs in next. */
-function doorOf(userId: string, name: string): TeamDoor | null {
+function doorOf(userId: string, name: string, language: string): TeamDoor | null {
     if (!api) return testDoor();
     const mine = apiUntil(api, () => !isStill(userId));
-    return createTeamDoor(mine, { userId, name }, () => random.hex(4));
+    return createTeamDoor(
+        mine,
+        { userId, name },
+        () => random.hex(4),
+        () => language
+    );
 }
 
 /** Null in a build that names no server. */
 export function useTeamDoor(account: Account | null): TeamDoor | null {
     const { userId, name } = account ?? {};
+    const { languageCode } = useMessages();
     return useMemo(
-        () => (userId === undefined ? null : doorOf(userId, name ?? "")),
-        [userId, name]
+        () => (userId === undefined ? null : doorOf(userId, name ?? "", languageCode)),
+        [userId, name, languageCode]
     );
 }
 

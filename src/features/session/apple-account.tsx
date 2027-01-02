@@ -38,7 +38,7 @@ export function AppleAccount({ signup, onBack }: { signup: Signup; onBack: () =>
 
     const create = async () => {
         setCreating(true);
-        await createAppleAccount(workspaceName(signup.name, t.workspace));
+        await createAppleAccount(workspaceName(signup.name, t.workspace), messages.languageCode);
         setCreating(false);
     };
 

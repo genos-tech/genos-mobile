@@ -396,7 +396,10 @@ describe("no team known", () => {
         await submitPassword();
         await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
         expect(requests("team/start/")).toEqual([
-            ["team/start/", { team_name: "Sample’s workspace", with_starter: true }],
+            [
+                "team/start/",
+                { team_name: "Sample’s workspace", with_starter: true, language: "en" },
+            ],
         ]);
         expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t9" }));
     });
@@ -471,28 +474,71 @@ describe("no team known", () => {
         });
     });
 
-    test("a server without the route: the person joins or creates one", async () => {
+    test("a person with a reason to choose is offered two steps, and no form", async () => {
         alone(refusal(404, {}));
         await open();
         await submitPassword();
-        expect(await screen.findByLabelText("Team ID or invitation link")).toBeOnTheScreen();
+        expect(await screen.findByText("Your work organizes itself.")).toBeOnTheScreen();
+        expect(screen.getByRole("button", { name: "Start on my own" })).toBeOnTheScreen();
+        expect(screen.getByRole("button", { name: "Delete account" })).toBeOnTheScreen();
+        expect(screen.queryByLabelText("Team ID or invitation link")).toBeNull();
         expect(screen.queryByText(/could not be set up/)).toBeNull();
+        await press("I have an invitation");
+        expect(screen.getByLabelText("Team ID or invitation link")).toBeOnTheScreen();
+        // They came for a team of somebody else: none is created from here.
+        expect(screen.queryByRole("tab", { name: "Create" })).toBeNull();
+        await press("Back");
+        expect(screen.getByRole("button", { name: "Start on my own" })).toBeOnTheScreen();
     });
 
-    test("when it could not be made, the person creates one by hand", async () => {
+    test("start on my own: who had a team before gets a new one with one press", async () => {
+        let asked = 0;
+        alone(no("had_team"), {});
+        const base = mockServer.getMockImplementation()!;
+        mockServer.mockImplementation((path, ...rest) => {
+            // The first name is taken by somebody else.
+            if (path === "team/create/") {
+                return asked++ ? made("t9") : refusal(400, { team_name: ["taken"] });
+            }
+            return base(path, ...rest);
+        });
+        await open();
+        await submitPassword();
+        await screen.findByRole("button", { name: "Start on my own" });
+        await press("Start on my own");
+        await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
+        const sent = (requests("team/create/") as [string, Body][]).map(([, body]) => body);
+        expect(sent).toHaveLength(2);
+        expect(sent[0]).toMatchObject({
+            team_name: "Sample’s workspace",
+            with_starter: true,
+            language: "en",
+        });
+        expect(sent[1]!.team_name).toMatch(/^Sample’s workspace [0-9a-f]+$/);
+        expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t9" }));
+    });
+
+    test("start on my own still works when the automatic way has trouble", async () => {
         const spy = jest.spyOn(console, "error").mockImplementation(() => {});
         alone(refusal(500, {}), { "team/create/": made("t9") });
         await open();
         await submitPassword();
         expect(await screen.findByText(/could not be set up/)).toBeOnTheScreen();
-        await press("Create team");
-        expect(screen.getByText("Enter a name for the team.")).toBeOnTheScreen();
-        await fireEvent.changeText(screen.getByLabelText("Team name"), "  Kiosk   Works ");
-        await press("Create team");
+        await press("Start on my own");
         await waitFor(() => expect(screen).toHaveSegments(["(tabs)", "(chats)"]));
-        const [[, sent]] = requests("team/create/") as [[string, Body]];
-        expect(sent).toMatchObject({ team_name: "Kiosk Works", with_starter: true });
-        expect(sent.team_email).toMatch(/^kiosk-works-[0-9a-f]+@teams\.genosai\.dev$/);
+        expect(mockStartData).toHaveBeenCalledWith(expect.objectContaining({ teamId: "t9" }));
+        spy.mockRestore();
+    });
+
+    test("when no workspace could be made, it says so and the press can be repeated", async () => {
+        const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+        alone(refusal(500, {}));
+        await open();
+        await submitPassword();
+        expect(await screen.findByText(/could not be set up/)).toBeOnTheScreen();
+        await press("Start on my own");
+        expect(requests("team/start/")).toHaveLength(2);
+        expect(screen.getByText(/could not be set up/)).toBeOnTheScreen();
         spy.mockRestore();
     });
 

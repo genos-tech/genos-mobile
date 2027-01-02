@@ -3,7 +3,7 @@ import { createContext, type ReactNode, use } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 
 import { useSize } from "@/platform/size";
-import { colors, spacing } from "@/theme";
+import { colors, spacing, useLargeText } from "@/theme";
 
 import { ThemedText } from "./themed-text";
 
@@ -51,7 +51,12 @@ export function EmptyPlace({
 
 /** Says something in the middle of a place that has nothing else to show. */
 export function Message({ icon, title, body, children }: MessageProps) {
-    const above = use(RoomAbove);
+    const room = use(RoomAbove);
+    // At a large text size the message starts at the top, and what can be tapped comes before
+    // the long text: else nobody knows that there is a button (MIP-4358).
+    const large = useLargeText();
+    const first = large && !!children;
+    const above = large ? 0 : room;
     return (
         <View
             style={{
@@ -63,7 +68,9 @@ export function Message({ icon, title, body, children }: MessageProps) {
             }}
         >
             <View style={{ flexGrow: 1 }} />
-            {icon ? <SymbolView name={icon} tintColor={colors.textTertiary} size={52} /> : null}
+            {icon && !first ? (
+                <SymbolView name={icon} tintColor={colors.textTertiary} size={52} />
+            ) : null}
             <ThemedText
                 variant="headline"
                 accessibilityRole="header"
@@ -71,12 +78,13 @@ export function Message({ icon, title, body, children }: MessageProps) {
             >
                 {title}
             </ThemedText>
+            {first ? children : null}
             {body ? (
                 <ThemedText variant="secondary" style={{ textAlign: "center" }}>
                     {body}
                 </ThemedText>
             ) : null}
-            {children}
+            {first ? null : children}
             <View style={{ flexGrow: 2 }} />
         </View>
     );

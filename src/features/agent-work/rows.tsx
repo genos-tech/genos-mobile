@@ -1,7 +1,7 @@
 /** The rows of the "Agent work" view. */
 import { SymbolView } from "expo-symbols";
 import { memo } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { CardRow, type Place } from "@/components/rows";
@@ -100,16 +100,14 @@ export function Counts({
     onPress: (key: string) => void;
 }) {
     const large = useLargeText();
-    return (
-        <View
-            style={{
-                flexDirection: "row",
-                flexWrap: large ? "wrap" : "nowrap",
-                gap: spacing.sm,
-                paddingHorizontal: spacing.md,
-                paddingTop: spacing.sm,
-            }}
-        >
+    const row = {
+        flexDirection: "row",
+        gap: spacing.sm,
+        paddingHorizontal: spacing.md,
+        paddingTop: spacing.sm,
+    } as const;
+    const tiles = (
+        <>
             {counts.map(({ key, label, value, shown }) => (
                 <Pressable
                     key={key}
@@ -119,12 +117,14 @@ export function Counts({
                     disabled={!shown}
                     onPress={() => onPress(key)}
                     style={({ pressed }) => ({
-                        flexGrow: 1,
-                        flexBasis: large ? "45%" : 0,
+                        // Large: number and words on one line, so that a question stays in sight.
+                        ...(large
+                            ? { flexDirection: "row", gap: spacing.sm }
+                            : { flexGrow: 1, flexBasis: 0 }),
                         minHeight: MIN_TOUCH,
                         alignItems: "center",
                         paddingVertical: spacing.sm,
-                        paddingHorizontal: spacing.xs,
+                        paddingHorizontal: large ? spacing.md : spacing.xs,
                         borderRadius: radius.rows,
                         borderCurve: "continuous",
                         backgroundColor: pressed ? colors.fill : colors.surface,
@@ -149,7 +149,14 @@ export function Counts({
                     </ThemedText>
                 </Pressable>
             ))}
-        </View>
+        </>
+    );
+    return large ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={row}>
+            {tiles}
+        </ScrollView>
+    ) : (
+        <View style={row}>{tiles}</View>
     );
 }
 
@@ -299,5 +306,12 @@ export function OpenTaskRow({ onPress, ...place }: Place & { onPress: () => void
 /** For a person who has not connected an AI app: what the view is for, and one button. */
 export function ConnectButton({ onPress }: { onPress: () => void }) {
     const t = useMessages().agentWork;
-    return <Button title={t.introButton} accessibilityRole="link" onPress={onPress} />;
+    return (
+        <Button
+            variant="primary"
+            title={t.introButton}
+            accessibilityRole="link"
+            onPress={onPress}
+        />
+    );
 }

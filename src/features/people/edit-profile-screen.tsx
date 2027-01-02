@@ -120,14 +120,10 @@ export function EditProfileScreen() {
                     style={{
                         flexDirection: "row",
                         flexWrap: "wrap",
-                        justifyContent: "space-between",
-                        columnGap: spacing.sm,
+                        justifyContent: "flex-end",
                         paddingHorizontal: ROW_START,
                     }}
                 >
-                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
-                        {words.aboutHint}
-                    </ThemedText>
                     <ThemedText
                         variant="footnote"
                         style={{

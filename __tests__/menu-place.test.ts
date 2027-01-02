@@ -30,6 +30,11 @@ test("with a menu taller than the screen the message is still told, and the rest
     expect(place(400, 40, { below: 900 })).toMatchObject({ top: 132, height: 40 });
 });
 
+test("with large words more of the message is shown, but never most of the room", () => {
+    expect(place(400, 600, { below: 900, scale: 2 }).height).toBe(192);
+    expect(place(400, 600, { below: 900, scale: 5 }).height).toBe(342);
+});
+
 test("without a row it stands as near to the thumb as it can", () => {
     expect(place(null).top).toBe(320);
 });

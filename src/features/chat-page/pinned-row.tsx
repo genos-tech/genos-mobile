@@ -58,7 +58,7 @@ export const PinnedRow = memo(function PinnedRow({
     const blocked = safety && foldedSender(message, safety);
     const { text, media, marks }: Pick<ChatRow, "text" | "media" | "marks"> = blocked
         ? { text: format(t.safety.fold.preview, { name: blocked.name }), media: null }
-        : messageLine(message, t.chats.row);
+        : messageLine(message, t.chats.row, { whole: true });
     const time = times.short(Date.parse(message.tsSent) || 0, now);
     const pinnedBy = by ? format(t.pinned.by, { name: by }) : t.pinned.byDeleted;
     const actions: RowAction[] = fixed

@@ -1,4 +1,5 @@
 /** What the task screens ask of the server, as small rows of our own. */
+import { type AskAction, NO_ASKS, readAsks, type TaskAsks } from "./ai-asks";
 import { ApiError, type PatchApi } from "./api";
 import type { MediaKind } from "./body";
 import { paragraph } from "./capture-server";
@@ -222,6 +223,8 @@ export interface TaskPage {
         /** The names of who works on it, for a milestone, and how many more there are. */
         assignees: string[];
         moreAssignees: number;
+        /** Those of `assignees`, with their ids. Missing in a page kept by an older version. */
+        assigneePeople?: Person[];
         body: unknown[];
         milestone: TaskRef | null;
         parent: TaskRef | null;
@@ -242,6 +245,8 @@ export interface TaskPage {
     /** How many of the tasks under it are finished, of how many. */
     done: { closed: number; total: number };
     comments: TaskComment[];
+    /** The asks of an AI app in its comments. Missing where they are not known. */
+    asks?: TaskAsks;
     /** The project's own names. */
     statuses: CustomStatus[];
 }
@@ -588,6 +593,15 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
         });
     }
 
+    /** A server without it says so; any other failure leaves it unknown, not the task unread. */
+    async function asks(id: string): Promise<TaskAsks | undefined> {
+        try {
+            return readAsks(await api.get<unknown>("/api/v2/task/asks/by-task/", { task_id: id }));
+        } catch (error) {
+            return error instanceof ApiError && error.kind === "not-found" ? NO_ASKS : undefined;
+        }
+    }
+
     return {
         projects,
         /** The last list of them, without asking again. */
@@ -653,6 +667,13 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                 }),
             });
             return made;
+        },
+
+        /** Who works on a milestone: one person, or nobody. */
+        async setMilestoneAssignee(milestoneId: number, userId: string | null) {
+            await api.patch(`/api/v2/milestone/${milestoneId}/`, {
+                assignee_ids: userId ? [userId] : [],
+            });
         },
 
         /** A new task under this one. The server makes one task for one `correlationId`. */
@@ -988,6 +1009,15 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
             });
         },
 
+        /** Mark done, Cancel or Ask again, on the person's own ask. */
+        async askAct(id: string, askId: number, action: AskAction) {
+            await api.post("/api/v2/task/asks/act/", {
+                task_id: Number(id),
+                ask_id: askId,
+                action,
+            });
+        },
+
         /** Takes one of the person's own comments away. Safe to repeat. */
         async deleteComment(id: string, commentId: number) {
             await api
@@ -1024,9 +1054,10 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
 
         /** One task or milestone, found by its id alone: a link has nothing else. */
         async task(id: string): Promise<TaskPage> {
-            const [{ cards }, talk] = await Promise.all([
+            const [{ cards }, talk, asked] = await Promise.all([
                 api.get<{ cards?: unknown }>("/api/v3/tasks/cards/", { ids: id }),
                 comments(id),
+                asks(id),
             ]);
             const card = rowsOf(cards)[0];
             if (!card) throw new ApiError("not-found", 404, true);
@@ -1089,6 +1120,7 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                         collaborators: peopleOf(whole.collaborators),
                     }),
                     assignees,
+                    assigneePeople: peopleOf(card.assignees),
                     moreAssignees: Math.max(
                         0,
                         (numberOf(card.assigneeCount) ?? 0) - assignees.length
@@ -1124,6 +1156,7 @@ export function createTaskServer(api: PatchApi, teamId: string, userId: string) 
                         children.filter((child) => child.status !== "Deleted").length,
                 },
                 comments: talk,
+                ...(asked && { asks: asked }),
                 statuses: names,
             };
         },

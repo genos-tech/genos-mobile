@@ -134,17 +134,16 @@ const rows = () =>
         .filter((name) => !/^(More|New note or folder)$/.test(name));
 
 describe("the tab", () => {
-    test("where the notes are, then the ones opened last", async () => {
+    test("the ones opened last, then where the notes are", async () => {
         const notes = await show(<NotesScreen />, lists);
         expect(notes.watch).toHaveBeenCalled();
         expect(rows().filter((name) => !/Account|capture|Genos|^Search$/.test(name))).toEqual([
-            "My Notes, 4 notes",
-            "Team Notes, 0 notes",
-            "Task Notes, 1 note",
             expect.stringMatching(/^Decision\. KSK-214 Hours\. \d+:10/),
             expect.stringMatching(/^Lindholm visit\. Visits\. /),
             // It is in no folder, so its section says where it is.
             expect.stringMatching(/^Demo script\. My Notes\. /),
+            "My Notes, 4 notes",
+            "Task Notes, 1 note",
         ]);
         await fireEvent.press(button("Task Notes, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task");
@@ -160,26 +159,32 @@ describe("the tab", () => {
                 .map((one) => String(one.props.accessibilityLabel ?? one.props.children));
         await show(<NotesScreen />, lists);
         expect(headings()).toEqual([
-            expect.stringMatching(/Browse/),
             expect.stringMatching(/Recent/),
+            expect.stringMatching(/Browse/),
         ]);
         await screen.unmount();
         starred = [{ kind: "folder", id: "1", section: "mine", title: "Visits" }];
         await show(<NotesScreen />, lists);
         expect(headings()).toEqual([
-            expect.stringMatching(/Browse/),
-            expect.stringMatching(/Favorites/),
             expect.stringMatching(/Recent/),
+            expect.stringMatching(/Favorites/),
+            expect.stringMatching(/Browse/),
         ]);
     });
 
-    test("without a single note it says so under the places, and makes the first one", async () => {
+    test("without a single note it says so and makes the first one", async () => {
         const none = { ...lists, notes: [], recent: [] };
-        await show(<NotesScreen />, none);
-        expect(button("My Notes, 0 notes")).toBeOnTheScreen();
+        await show(<NotesScreen />, { ...none, folders: [] });
+        // Nothing to browse: no rows of empty folders.
+        expect(screen.queryByRole("button", { name: /Notes, 0/ })).toBeNull();
         expect(screen.getByText("No notes yet")).toBeOnTheScreen();
         await fireEvent.press(button("New note"));
         await waitFor(() => expect(does.newNote).toHaveBeenCalled());
+        await screen.unmount();
+        // A folder with nothing in it is still reached through its section.
+        await show(<NotesScreen />, none);
+        expect(button("My Notes, 0 notes")).toBeOnTheScreen();
+        expect(screen.getByText("No notes yet")).toBeOnTheScreen();
         await screen.unmount();
         await show(<NotesScreen />, lists);
         expect(screen.queryByText("No notes yet")).toBeNull();
@@ -399,7 +404,7 @@ describe("a folder is read anew before it is deleted", () => {
 });
 
 describe("favorites", () => {
-    test("they stand before the recent ones, as they are now, and can be taken away", async () => {
+    test("a starred note stands there and not among the recent ones, and can be taken away", async () => {
         starred = [
             { kind: "note", id: "1", noteKind: "personal", title: "Old name", place: "" },
             { kind: "folder", id: "1", section: "mine", title: "Visits" },
@@ -408,7 +413,8 @@ describe("favorites", () => {
         await show(<NotesScreen />, lists);
         expect(screen.getByRole("header", { name: /Favorites/ })).toBeOnTheScreen();
         const named = rows().filter((name) => /^(Visits, |Demo script)/.test(name));
-        expect(named.slice(0, 2)).toEqual([
+        // Once each: "Demo script" was also opened lately.
+        expect(named).toEqual([
             "Visits, 2 notes",
             expect.stringMatching(/^Demo script\. My Notes/),
         ]);
@@ -464,7 +470,8 @@ test("a star in a folder that another team shared", async () => {
 
 describe("a long list of the tab", () => {
     const many = Array.from({ length: 8 }, (_, i) => note(`${20 + i}`, `Note ${i + 1}`));
-    const long: NoteLists = { notes: many, folders: [], recent: many };
+    const opened = Array.from({ length: 8 }, (_, i) => note(`${40 + i}`, `Note ${i + 9}`));
+    const long: NoteLists = { notes: [...many, ...opened], folders: [], recent: opened };
     const star = (count: number): Found[] =>
         many.slice(0, count).map(({ id, title: name }) => ({
             kind: "note",
@@ -530,7 +537,7 @@ describe("a long list of the tab", () => {
 
     test("five or fewer need no row", async () => {
         starred = star(5);
-        await show(<NotesScreen />, { ...long, recent: many.slice(0, 5) });
+        await show(<NotesScreen />, { ...long, recent: opened.slice(0, 5) });
         expect(drawn()).toBe(10);
         expect(screen.queryByRole("button", { name: /^Show / })).toBeNull();
     });
@@ -577,14 +584,13 @@ describe("Task Notes and Chat Notes", () => {
         await screen.unmount();
         mockParams = { section: "task", project: "1" };
         await show(<SectionScreen />, filed);
-        // Only the first few, as notes follow them.
-        expect(screen.queryByRole("button", { name: /^Milestone 16/ })).toBeNull();
+        // Six: a row that would show one more is that one instead.
         expect(button(/^Loose\. KSK-21 A task/)).toBeOnTheScreen();
-        await fireEvent.press(button("Show all (6), Milestones"));
         await fireEvent.press(button("Milestone 16, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task?project=1&milestone=16");
         expect(screen.queryByRole("button", { name: /^Old one/ })).toBeNull();
         await fireEvent.press(screen.getByRole("switch", { name: "Closed milestones, 1" }));
+        await fireEvent.press(button("Show all (7), Milestones"));
         expect(button("Old one, Closed, 1 note")).toBeOnTheScreen();
     });
 

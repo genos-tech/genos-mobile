@@ -10,6 +10,7 @@ import {
     type Change,
     type Entry,
     type Feed,
+    FeedType,
     hasOwnRoute,
     type InboxServer,
     isRequest,
@@ -82,6 +83,21 @@ export interface Request {
 export interface Activity {
     entry: Item | Feed;
     read: boolean;
+}
+
+/** The kinds of activity that the list can be narrowed to, in the order they are offered. */
+export const ACTIVITY_KINDS = ["mention", "comment", "assigned", "reaction"] as const;
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
+
+/** Null: none of them, such as a close, what an AI app did, or a reminder. */
+export function kindOf(entry: Item | Feed): ActivityKind | null {
+    if (entry.kind !== "feed") return null;
+    const { type, meta } = entry;
+    // The server tells of an assignment as a mention with a flag, and of a close as a reply.
+    if (type === FeedType.assigned || meta.taskAssign === true) return "assigned";
+    if (type === FeedType.mention) return "mention";
+    if (type === FeedType.reply) return meta.taskClosed === true ? null : "comment";
+    return type === FeedType.reaction ? "reaction" : null;
 }
 
 /** What "Mark all" did, and the way back while nothing of it has been sent. */
@@ -631,10 +647,19 @@ export function createInbox(options: InboxOptions) {
                     !refused &&
                     !held.has(entry.key)
             );
-            // That call takes every row up to an id, so not past one that is hidden here; those
-            // above it go one by one. All of them do while it is not known which are hidden.
+            // That call takes every row up to an id, so not past one that is hidden here, or one
+            // that is to stay new, such as by "Unread" right after "Mark all"; those above it go
+            // one by one. All of them do while it is not known which are hidden.
             const idOf = ({ entry }: Waiting) => (entry as Item).id;
-            const first = hidden ? Math.min(...hidden) : -Infinity;
+            const staysNew = [...rows.values()].flatMap((entry) =>
+                entry.kind === "item" &&
+                BULK_TYPES.includes(entry.type) &&
+                !entry.read &&
+                !waiting.has(entry.key)
+                    ? entry.id
+                    : []
+            );
+            const first = hidden ? Math.min(...hidden, ...staysNew) : -Infinity;
             const bulk = own.filter((one) => idOf(one) < first);
             if (bulk.length > 1) {
                 const newest = Math.max(...bulk.map(idOf));
@@ -823,15 +848,22 @@ export function createInbox(options: InboxOptions) {
         },
 
         /**
-         * Marks every activity that was not seen. Nothing of it is sent for `holdMs`, so that it
-         * can be taken back exactly; a start of the app before that sends it. Null: all was seen.
+         * Marks every activity that was not seen, or those of them that `only` picks. Nothing of
+         * it is sent for `holdMs`, so that it can be taken back exactly; a start of the app before
+         * that sends it. Null: there was none to mark.
          */
-        async markAll(holdMs: number): Promise<MarkedAll | null> {
-            const unseen = state.activities.filter((one) => !one.read);
+        async markAll(
+            holdMs: number,
+            only?: (entry: Item | Feed) => boolean
+        ): Promise<MarkedAll | null> {
+            const unseen = state.activities.filter(
+                (one) => !one.read && (!only || only(one.entry))
+            );
             if (!unseen.length) return null;
             const marks: Waiting[] = unseen.map(({ entry }) => ({
                 entry,
-                step: { do: "mark", read: true, all: true },
+                // Only with everything may the server be told "all up to here".
+                step: { do: "mark", read: true, ...(!only && { all: true }) },
                 at: now(),
             }));
             const before = new Map(marks.map(({ entry }) => [entry.key, waiting.get(entry.key)]));

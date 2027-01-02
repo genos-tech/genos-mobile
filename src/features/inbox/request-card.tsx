@@ -1,5 +1,5 @@
 import type { SymbolViewProps } from "expo-symbols";
-import { memo, type ReactNode, useEffect, useRef } from "react";
+import { memo, type ReactNode, useEffect, useRef, type ComponentRef } from "react";
 import { Alert, TextInput, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -7,8 +7,10 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { spokenActions } from "@/components/swipe";
 import type { TextFieldRef } from "@/components/text-field";
+import { ThemedText } from "@/components/themed-text";
+import { useShowField } from "@/features/tasks/field-in-view";
 import { noonOf } from "@/features/capture/use-capture";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
@@ -23,7 +25,6 @@ import type { Request, Verdict } from "@shared/inbox";
 import {
     type ChatNames,
     INBOX_PATH,
-    isRecommended,
     questionTarget,
     requestRow,
     type Sentence,
@@ -58,6 +59,8 @@ interface Props {
     actions: RequestActions;
     /** What is said of a question that was answered here, instead of "Answered: …". */
     answeredText?: (answer: string) => string;
+    /** It stands on the task it is about, which it then neither names nor opens. */
+    here?: boolean;
 }
 
 /** Something that waits for this person's answer. The answer takes the place of the buttons. */
@@ -81,6 +84,7 @@ function QuestionCard({
     offline,
     actions,
     answeredText,
+    here,
 }: Props & { question: Question }) {
     const t = useMessages();
     const said = useSpokenEmoji();
@@ -88,14 +92,14 @@ function QuestionCard({
     const target = questionTarget(question);
     const task = [question.displayId, question.title].filter(Boolean).join(" ");
     const day = question.due && times.coming(noonOf(question.due), now, "inside");
-    const recommended = options.find((option) => isRecommended(question, option));
+    // The server says which button it is: a recommendation may go on to say why.
+    const recommended = options.find((option) => option === question.recommendedOption);
     // Somebody else is named. This person's own question names the app it came from.
     const from =
         askedBy && askedBy.userId !== userId && askedBy.name ? askedBy.name : question.app;
-    // The star is on its button, too. This says what it means, or what else is recommended.
-    const recommendation = recommended
-        ? t.inbox.question.recommended
-        : question.recommendation && `${t.inbox.question.recommended}: ${question.recommendation}`;
+    // The star is on its button, too. These words keep the reason there to read.
+    const recommendation =
+        question.recommendation && `${t.inbox.question.recommended}: ${question.recommendation}`;
     return (
         <Card
             picture={<Tile icon="questionmark.circle.fill" size={24} />}
@@ -112,7 +116,7 @@ function QuestionCard({
                         : []),
                 ],
                 [
-                    ...(task ? [{ icon: icons.task, text: task }] : []),
+                    ...(task && !here ? [{ icon: icons.task, text: task }] : []),
                     ...(day
                         ? [
                               {
@@ -124,7 +128,7 @@ function QuestionCard({
                 ],
             ]}
             opens={task}
-            onOpen={target ? () => actions.open(target) : undefined}
+            onOpen={target && !here ? () => actions.open(target) : undefined}
         >
             <Outcome request={request} person="" offline={offline} answeredText={answeredText}>
                 {options.length ? (
@@ -282,7 +286,6 @@ function Card({
 }) {
     const t = useMessages();
     const large = useLargeText();
-    const said = useSpokenEmoji();
     const facts = meta.filter((line) => line.length);
     return (
         <View
@@ -299,14 +302,12 @@ function Card({
             <Press
                 accessible
                 accessibilityRole={onOpen ? "button" : "text"}
-                accessibilityLabel={said(
-                    [
-                        spoken(sentence),
-                        ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
-                    ].join(". ")
-                )}
+                accessibilityLabel={[
+                    spoken(sentence),
+                    ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
+                ].join(". ")}
                 accessibilityHint={
-                    onOpen && opens ? said(format(t.inbox.open, { name: opens })) : undefined
+                    onOpen && opens ? format(t.inbox.open, { name: opens }) : undefined
                 }
                 {...(who &&
                     spokenActions({
@@ -357,11 +358,9 @@ function Card({
                                             size={icon === "star.fill" ? 12 : 14}
                                         />
                                     ) : null}
-                                    <EmojiText
-                                        variant="footnote"
-                                        style={{ flexShrink: 1 }}
-                                        text={text}
-                                    />
+                                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
+                                        {text}
+                                    </ThemedText>
                                 </View>
                             ))}
                         </View>
@@ -546,7 +545,9 @@ function Said({
             }}
         >
             <LineSymbol name={icon} tintColor={TONE[icon]} size={17} />
-            <EmojiText variant="secondary" style={{ flexShrink: 1 }} text={text} />
+            <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
+                {text}
+            </ThemedText>
         </View>
     );
 }
@@ -563,9 +564,12 @@ function OwnWords({
 }) {
     const t = useMessages().inbox.question;
     const field = useRef<TextFieldRef>(null);
+    // On a task's page the list must bring the field over the keyboard. Elsewhere it does nothing.
+    const box = useRef<ComponentRef<typeof View>>(null);
+    const show = useShowField();
     useTestPress("inbox-answer", () => field.current?.focus());
     return (
-        <View style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
+        <View ref={box} style={{ flex: 1, gap: spacing.sm, alignItems: "flex-start" }}>
             <TextInput
                 ref={field}
                 accessibilityLabel={t.write}
@@ -576,6 +580,7 @@ function OwnWords({
                 maxLength={MOST_LETTERS}
                 defaultValue={text}
                 onChangeText={onChange}
+                onFocus={() => show(box.current)}
                 style={[
                     type.body.style,
                     {

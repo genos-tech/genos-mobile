@@ -69,6 +69,10 @@ import { useAgentWork } from "./use-agent-work";
 
 /** As often as the web reads it while the tab is open. */
 const EVERY_MS = 60_000;
+/** A read that failed is tried again this soon, once: the network is often just not up yet. */
+const AGAIN_MS = 5_000;
+/** A kept board older than this says that it is being read, until the new one is there. */
+const OLD_MS = 2 * 60_000;
 /** How long a part stays marked after its number was pressed; the picture comes later. */
 const MARK_MS = process.env.EXPO_PUBLIC_SIMULATOR_CHECK === "1" ? 300_000 : 1600;
 /** So many answers, and so many of the planned and unconfirmed, before "Show all". */
@@ -177,6 +181,13 @@ export function AgentWorkScreen({
         }, [agents, inbox])
     );
 
+    const failed = state?.status === "failed";
+    useEffect(() => {
+        if (!failed) return;
+        const again = setTimeout(() => void agents?.refresh(), AGAIN_MS);
+        return () => clearTimeout(again);
+    }, [agents, failed]);
+
     const questions = useMemo(
         () => inboxState?.requests.filter((one) => one.entry.kind === "question") ?? [],
         [inboxState?.requests]
@@ -254,14 +265,21 @@ export function AgentWorkScreen({
         unconfirmed: w.notConfirmed,
     };
 
+    /** Read, and nothing in it: the screen says that all is well, not four zeros. */
+    const quiet = !!board && empty && !answers.length && state?.status !== "failed";
+
     const rows: Row[] = [];
     // Nothing to count and nothing to show: the screen says why instead.
     if (!intro && (board || questions.length)) {
-        rows.push({ key: "counts", kind: "counts" });
+        if (!quiet) rows.push({ key: "counts", kind: "counts" });
         // Offline with a copy, the line above the list says so.
         if (retrying || (state?.status === "failed" && (!state.offline || !state.asOf))) {
             rows.push({ key: "failed", kind: "failed" });
-        } else if (!board && state?.status === "loading") {
+        } else if (
+            (!board && state?.status === "loading") ||
+            // The numbers above are from before, and the new ones are on their way.
+            (state?.status === "ready" && !!state.asOf && clock - state.asOf > OLD_MS)
+        ) {
             rows.push({ key: "reading", kind: "reading" });
         }
         const heading = (section: Section, count: number) =>
@@ -336,9 +354,6 @@ export function AgentWorkScreen({
                     if (canOpen) rows.push({ key: `open:${row.taskId}`, kind: "open", row, last });
                 }
             );
-        }
-        if (board && empty && !answers.length && state?.status !== "failed") {
-            rows.push({ key: "quiet", kind: "note", text: w.quiet });
         }
     }
 
@@ -496,9 +511,8 @@ export function AgentWorkScreen({
                             <ThemedText
                                 variant="footnote"
                                 style={{
-                                    textAlign: item.key === "quiet" ? "center" : "auto",
                                     paddingHorizontal: spacing.lg,
-                                    paddingTop: item.key === "quiet" ? spacing.xl : spacing.sm,
+                                    paddingTop: spacing.sm,
                                 }}
                             >
                                 {item.text}
@@ -539,13 +553,19 @@ export function AgentWorkScreen({
                         <Message icon="sparkles" title={w.introTitle} body={w.introBody}>
                             <ConnectButton onPress={() => openTarget({ web: FIRST_STEPS })} />
                         </Message>
+                    ) : quiet ? (
+                        <Message icon="tray" title={t.inbox.empty.title} body={w.quiet} />
                     ) : state?.status === "failed" ? (
                         <Message
                             icon="exclamationmark.circle"
                             title={w.loadFailed}
                             body={state.offline ? w.offlineBody : w.loadFailedBody}
                         >
-                            <Button title={t.error.retry} onPress={() => void retry()} />
+                            <Button
+                                variant="primary"
+                                title={t.error.retry}
+                                onPress={() => void retry()}
+                            />
                         </Message>
                     ) : (
                         <InboxSkeleton />

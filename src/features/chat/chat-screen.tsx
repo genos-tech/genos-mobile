@@ -21,7 +21,7 @@ import { usePins } from "@/features/chat-page/use-pins";
 import { NotInChat } from "@/features/chats/not-in-chat";
 import { useChat, useOfflineSince } from "@/features/chats/use-chats";
 import { useHuddlesOn } from "@/features/huddle/huddle";
-import { HuddleButton } from "@/features/huddle/huddle-button";
+import { HuddleButton, useInThisCall } from "@/features/huddle/huddle-button";
 import { LiveBar } from "@/features/huddle/live-bar";
 import { Face } from "@/features/people/face";
 import { chatPicture } from "@/features/pictures/use-picture";
@@ -176,12 +176,8 @@ export function ChatScreen({
             router.push(`/chat/${id}/thread/${message.threadRootId ?? message.id}`),
         [id]
     );
-    const { menu, rows, reportItems, editing, stopEditing, save, copied } = useMessageActions(
-        me,
-        times,
-        openThread,
-        archived
-    );
+    const { menu, rows, reportItems, openAt, editing, stopEditing, save, copied } =
+        useMessageActions(me, times, openThread, archived);
     const newest = messages[0];
     useTestPress("message-menu", newest ? () => rows.menu(newest) : null);
     // Report and block, for the pictures: the newest message that can be reported.
@@ -210,6 +206,8 @@ export function ChatScreen({
     );
     const answered = messages.find(({ replyCount }) => Number(replyCount) > 0);
     useTestPress("flagged-menu", answered ? () => rows.menu(answered) : null);
+    useTestPress("message-menu-keep", answered ? () => openAt(answered, "keep") : null);
+    useTestPress("message-menu-more", newest ? () => openAt(newest, "more") : null);
 
     const toEnd = useRef(false);
     const send = async (text: string, people: Person[], emoji: NamedPicture[]) => {
@@ -272,6 +270,7 @@ export function ChatScreen({
 
     // Not alone with oneself, nor where nothing can be written any more.
     const alone = chat?.kind === ChatKind.direct && [null, userId].includes(partnerId(chat));
+    const inThisCall = useInThisCall(id);
     const huddles = useHuddlesOn() && chat !== null && !archived && !alone && !partner?.blocked;
     const detail = members > 1 ? format(t.chat.members, { count: members }) : undefined;
     const title = (
@@ -311,7 +310,7 @@ export function ChatScreen({
                           )
                         : undefined,
                 headerRight:
-                    huddles && status !== "gone"
+                    huddles && status !== "gone" && !inThisCall
                         ? () => <HuddleButton channelId={id} />
                         : undefined,
             }}

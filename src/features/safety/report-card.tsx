@@ -323,7 +323,8 @@ function Answers({
                     {problem}
                 </ThemedText>
             ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            {/* One under the other: side by side, one stood alone on a second line. */}
+            <View style={{ gap: spacing.sm }}>
                 {report.canDelete ? (
                     <Button
                         title={deletes}

@@ -189,7 +189,11 @@ PLAYS.undo = (t) => {
     const { says, then } = PLAYS.done!(t);
     const made = {
         ...step("result", 2, "create_task"),
-        undo: { step_id: 1, available_until: "2030-01-01T00:00:00Z" },
+        undo: {
+            step_id: 1,
+            available_until: "2030-01-01T00:00:00Z",
+            task: { task_id: 219, project_id: 1, title: t.task.title },
+        },
     };
     return { says: [step("start", 2, "create_task"), made, ...says], then };
 };
@@ -315,7 +319,12 @@ export function startTestAsk(make: (server: Server) => Ask): Ask {
     // What is asked from a task, a thread or a message, and what "#" and "/" offer.
     const chatId = "0b0b0b0b-1111-4222-8333-444455556666";
     const scenes: Record<string, () => unknown> = {
-        "about-task": () => ask.about({ kind: "task", taskId: 214, label: "KSK-214" }),
+        "about-task": () =>
+            ask.about({
+                kind: "task",
+                taskId: 214,
+                label: "Agree the new opening hours with the Lindholm team",
+            }),
         "about-thread": () => ask.about({ kind: "thread", chatType: 2, chatId, rootId: chatId }),
         "about-message": () =>
             ask.askAbout({ kind: "message", messageId: chatId, label: "Mika Lund 9:05" }),

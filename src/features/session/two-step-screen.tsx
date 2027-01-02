@@ -91,7 +91,9 @@ export function TwoStepScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 spellCheck={false}
-                returnKeyType="go"
+                // The number pad has no such key: the system then draws a second "Go" button over
+                // it, beside "Verify". Six digits go by themselves.
+                returnKeyType={recovery ? "go" : "default"}
                 submitBehavior="submit"
                 onSubmitEditing={() => void submit(code)}
                 style={{ fontVariant: ["tabular-nums"], letterSpacing: 2 }}

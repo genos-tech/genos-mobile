@@ -29,13 +29,13 @@ export const agentWorkJa: Strings<typeof agentWorkEn> = {
     pickedUpBy: "{app}が取得 {time}",
     pickedUpByApp: "AIアプリが取得 {time}",
     openTask: "タスクを開く",
-    quiet: "今表示できるエージェントの作業はありません。",
+    quiet: "AIアプリが取り組んでいる作業がここに表示されます。",
     loadFailed: "エージェントの作業を読み込めませんでした",
     loadFailedBody: "Genos から応答がありません。何も失われていません。",
     offlineBody: "オフラインです。接続するとここに表示されます。",
     offline: "オフラインです。{time}時点",
-    introTitle: "聞かなくても、Claudeの作業がわかります",
+    introTitle: "聞かなくても、AIアプリの作業がわかります",
     introBody:
-        "Claudeを一度接続するだけです。あとはいつもどおり使えば、Claudeが記録したタスク、進捗、決定がここに表示されます。",
-    introButton: "Claudeを接続",
+        "AIアプリを一度接続するだけです。あとはいつもどおり使えば、AIアプリが記録したタスク、進捗、決定がここに表示されます。",
+    introButton: "AI を接続する",
 };

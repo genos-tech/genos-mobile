@@ -2,7 +2,7 @@
 import { useIsFocused, useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LineSymbol } from "@/components/line-symbol";
@@ -179,6 +179,14 @@ function Row({ thing, place }: { thing: SharedThing; place: Place }) {
         haptics.error();
         showToast({ text: t.failed, tone: "problem" });
     };
+    // What somebody else put there goes for everyone: asked first.
+    const askOff = () =>
+        mine
+            ? void takeOff()
+            : Alert.alert(t.askTakeOff, words, [
+                  { text: all.chat.cancel, style: "cancel" },
+                  { text: t.takeOff, style: "destructive", onPress: () => void takeOff() },
+              ]);
     return (
         <CardRow
             {...place}
@@ -194,7 +202,7 @@ function Row({ thing, place }: { thing: SharedThing; place: Place }) {
             }
             spoken={{
                 accessibilityActions: [{ name: "takeOff", label: t.takeOff }],
-                onAccessibilityAction: () => void takeOff(),
+                onAccessibilityAction: askOff,
             }}
             style={{ paddingEnd: 0 }}
         >
@@ -219,7 +227,7 @@ function Row({ thing, place }: { thing: SharedThing; place: Place }) {
                     accessibilityRole="button"
                     accessibilityLabel={t.takeOff}
                     accessibilityState={{ busy: going, disabled: going }}
-                    onPress={() => void takeOff()}
+                    onPress={askOff}
                     style={{
                         width: MIN_TOUCH,
                         height: MIN_TOUCH,

@@ -32,7 +32,7 @@ const readingSizes = (leading: number): Reading => {
     });
     return {
         text: size(16),
-        headings: [48, 32, 21, 16, 14, 13].map((each) => size(each, { fontWeight: "700" })),
+        headings: [24, 21, 18, 16, 14, 13].map((each) => size(each, { fontWeight: "700" })),
     };
 };
 /** The editor's lines. */
@@ -46,6 +46,8 @@ const LARGE_READING = readingSizes(1.25);
 const SIDE = 22;
 const TITLE_TOP = 8;
 const TITLE_HEIGHT = 44;
+/** The note's name: one step above its largest heading, as in the editor. */
+const NAME: TextStyle = { fontSize: 26, lineHeight: 32, fontWeight: "700" };
 
 export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy } & CopyCover) {
     const t = useMessages();
@@ -79,8 +81,8 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                     <ThemedText
                         variant="title3"
                         accessibilityRole="header"
-                        numberOfLines={fontScale > 1.3 ? 3 : 1}
-                        style={{ writingDirection: "auto" }}
+                        numberOfLines={3}
+                        style={[NAME, { writingDirection: "auto" }]}
                     >
                         {copy.title || t.notes.untitled}
                     </ThemedText>
@@ -113,7 +115,10 @@ export function NoteCopyView({ copy, editor, onShow, onRetry }: { copy: NoteCopy
                         padding: spacing.md,
                         // As large as this, the words of the note between them could not be told
                         // from theirs.
-                        ...(fontScale > 1.3 && { backgroundColor: colors.background }),
+                        // So does the line that says why there is no editor: it has no ground of its own.
+                        ...((fontScale > 1.3 || editor !== "drawn") && {
+                            backgroundColor: colors.background,
+                        }),
                     }}
                 >
                     {editor === "drawn" ? (

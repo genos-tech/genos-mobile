@@ -13,6 +13,8 @@ export const safetyAr: Strings<typeof safetyEn> = {
         sending: "جارٍ الإرسال…",
         sendLabel: "إرسال البلاغ",
         reason: "السبب",
+        /** Over the reasons. */
+        question: "ما المشكلة؟",
         reasons: {
             harassment: "تحرش أو تنمر",
             hate: "كراهية أو تهديدات",
@@ -126,6 +128,8 @@ export const safetyAr: Strings<typeof safetyEn> = {
         link: "رابط احتيالي معروف",
         file: "ملف خطير",
         word: "كلمة غير مسموح بها",
+        /** In place of "word" and the quoted word after it. */
+        wordNamed: "الكلمة «{found}» غير مسموح بها",
         cropped: "صورة مقصوصة لا يمكن معالجتها (احفظها أولًا بصيغة JPEG)",
         quoted: "«{found}»",
     },

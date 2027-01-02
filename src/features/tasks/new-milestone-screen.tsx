@@ -1,4 +1,5 @@
 /** A new milestone of a project: its name, and if wanted a due date and a sprint. */
+import { LineSymbol } from "@/components/line-symbol";
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
@@ -39,6 +40,7 @@ export function NewMilestoneScreen({
     const offline = useOffline();
     const plan = usePage(`plan:${projectId}`);
     const sprints = sprintsAhead(plan.value?.sprints ?? [], today);
+    const sprinting = !!plan.value?.sprints.length;
     const [title, setTitle] = useState("");
     const [due, setDue] = useState<string | null>(null);
     const [chosen, setChosen] = useState(sprintId);
@@ -110,7 +112,7 @@ export function NewMilestoneScreen({
                 <View style={{ marginHorizontal: -spacing.md }}>
                     <CardRow
                         first
-                        last={false}
+                        last={!sprinting}
                         onSheet
                         label={`${words.due}, ${due ? times.date(due) : words.none}`}
                         onPress={() =>
@@ -132,28 +134,38 @@ export function NewMilestoneScreen({
                         }}
                     >
                         <ThemedText>{words.due}</ThemedText>
-                        <ThemedText style={{ color: colors.textSecondary }}>
-                            {due ? times.coming(dayOf(due), today) : words.none}
-                        </ThemedText>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <ThemedText style={{ color: colors.textSecondary }}>
+                                {due ? times.coming(dayOf(due), today) : words.none}
+                            </ThemedText>
+                            <LineSymbol
+                                name="chevron.up.chevron.down"
+                                tintColor={colors.textTertiary}
+                                size={12}
+                            />
+                        </View>
                     </CardRow>
-                    <MenuRow
-                        place={{ first: false, last: true }}
-                        onSheet
-                        name={words.sprint}
-                        value={sprint?.name ?? words.none}
-                        items={[
-                            {
-                                title: words.none,
-                                chosen: !sprint,
-                                run: () => setChosen(null),
-                            },
-                            ...sprints.map((one) => ({
-                                title: one.name,
-                                chosen: one.id === sprint?.id,
-                                run: () => setChosen(one.id),
-                            })),
-                        ]}
-                    />
+                    {/* Only where the project has sprints. */}
+                    {sprinting ? (
+                        <MenuRow
+                            place={{ first: false, last: true }}
+                            onSheet
+                            name={words.sprint}
+                            value={sprint?.name ?? words.none}
+                            items={[
+                                {
+                                    title: words.none,
+                                    chosen: !sprint,
+                                    run: () => setChosen(null),
+                                },
+                                ...sprints.map((one) => ({
+                                    title: one.name,
+                                    chosen: one.id === sprint?.id,
+                                    run: () => setChosen(one.id),
+                                })),
+                            ]}
+                        />
+                    ) : null}
                 </View>
             </ScrollView>
         </>

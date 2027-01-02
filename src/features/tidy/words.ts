@@ -3,7 +3,13 @@ import type { Messages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { format } from "@shared/format";
 import { dayOf } from "@shared/task-list";
-import type { TidyAsk, TidyDone, TidyLabel, TidyPhase } from "@shared/tidy";
+import {
+    taskName,
+    type TidyAsk,
+    type TidyDone,
+    type TidyLabel,
+    type TidyPhase,
+} from "@shared/tidy";
 
 type Words = { words: Messages["tidy"]; times: Times; now: number };
 
@@ -28,7 +34,7 @@ export function labelOf(says: Words, label: TidyLabel): string {
                 other: [w.moveOther, w.pickOther],
             }[label.who];
             return format((label.date ? move : pick)!, {
-                task: label.move.displayId,
+                task: taskName(label.move, 18),
                 date: label.date ? dayWords(says, label.date) : "",
             });
         }

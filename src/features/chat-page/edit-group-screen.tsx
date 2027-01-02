@@ -112,7 +112,10 @@ export function EditGroupScreen({ id }: { id: string }) {
                     value={shown.title}
                     maxLength={LONGEST_NAME}
                     editable={!busy && !!group}
-                    onChangeText={(title) => set({ title })}
+                    // A long name wraps; it stays one line of text.
+                    multiline
+                    submitBehavior="blurAndSubmit"
+                    onChangeText={(title) => set({ title: title.replace(/\n/g, " ") })}
                 />
                 <TextField
                     label={words.description}

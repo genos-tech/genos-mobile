@@ -352,7 +352,14 @@ const Cells = memo(function Cells({
                             backgroundColor: pressed ? colors.fill2 : undefined,
                         })}
                     >
-                        <EmojiGlyph value={choice.value} size={GLYPH} scaled={false} still />
+                        <EmojiGlyph
+                            value={choice.value}
+                            size={GLYPH}
+                            scaled={false}
+                            still
+                            // Measured by itself, a newer character can come out cut.
+                            style={{ width: cell, textAlign: "center" }}
+                        />
                     </Pressable>
                 );
             })}

@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
@@ -9,7 +8,7 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Notice } from "@/components/notice";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
-import { TeamEntry } from "@/features/teams/team-entry";
+import { startOwnTeam } from "@/features/teams/own-team";
 import { markOf } from "@/features/teams/use-teams";
 import { waitingInvitation } from "@/features/teams/invitation";
 import { useJoinRequests, useLookAgain, useTeamDoor } from "@/features/teams/use-team-door";
@@ -22,6 +21,7 @@ import type { NoWorkspace } from "@shared/team-door";
 import { myTeams, type Team } from "@shared/teams";
 
 import { workspaceName } from "./apple-account";
+import { FirstPage } from "./first-page";
 import { api, session, useSessionState } from "./session";
 import { testTeams } from "./test-session";
 
@@ -32,11 +32,11 @@ const MARK = 36;
 /**
  * Between signing in and the app: which account it is after a sign-in in the browser, and which
  * team this phone is for when the server does not know. A new person gets a workspace of their own
- * here, and who has a reason to choose joins a team or creates one. Nothing is loaded before that.
+ * here, and who has a reason to choose gets the first page (`first-page.tsx`). Nothing is loaded
+ * before that.
  */
 export function WelcomeScreen() {
     const t = useMessages();
-    const router = useRouter();
     const state = useSessionState();
     const account = state.status === "signed-in" ? state.account : null;
     const userId = account?.userId;
@@ -140,88 +140,88 @@ export function WelcomeScreen() {
     };
     const only = teams?.length === 1 ? teams[0]! : null;
     const ready = !needsTeam || only !== null || (teams?.length === 0 && !known);
-    const told =
-        reason === "failed"
-            ? t.welcome.notSetUp
-            : reason === "invite"
-              ? t.welcome.invited
-              : reason === "join_request" && !requests.all.length
-                ? t.welcome.asked
-                : null;
+    const leave = () => {
+        setLeaving(true);
+        void session.signOut();
+    };
+    /** "Start on my own": the team the server makes by itself, and where it makes none, ours. */
+    const startOwn = () =>
+        startOwnTeam(door!, name || t.welcome.ownName, async () => {
+            const found = await (api ? myTeams(api) : testTeams());
+            return found?.[0]?.id ?? null;
+        });
 
     return (
         <FormScreen bare onLayout={() => markScreenOpened("welcome")}>
-            <View style={{ gap: spacing.xs }}>
-                <ThemedText variant="secondary">{t.welcome.title}</ThemedText>
-                <ThemedText variant="title" accessibilityRole="header" selectable>
-                    {account.name}
-                </ThemedText>
-                <ThemedText variant="secondary" selectable>
-                    {account.email}
-                </ThemedText>
-            </View>
-            {problem ? (
-                <Notice kind="error" text={problem}>
-                    <Button variant="link" title={t.error.retry} onPress={again} />
-                </Notice>
-            ) : null}
-            {starting && !problem ? (
-                <View
-                    style={{ alignItems: "center", gap: spacing.md, paddingVertical: spacing.lg }}
-                >
-                    <ActivityIndicator accessibilityElementsHidden />
-                    <ThemedText accessibilityLiveRegion="polite">{t.welcome.settingUp}</ThemedText>
-                </View>
-            ) : needsTeam && !teams && !problem ? (
-                <ActivityIndicator accessibilityLabel={t.welcome.loading} />
-            ) : null}
-            {ready ? (
-                <Button
-                    variant="primary"
-                    title={t.welcome.open}
-                    onPress={() => {
-                        if (!needsTeam || only) return void open(only?.id);
-                        setTeams(null);
-                        setAgreed(true);
-                    }}
-                />
-            ) : null}
             {chooses && door ? (
-                <>
-                    {told ? <Notice kind="info" text={told} /> : null}
-                    <TeamEntry
-                        door={door}
-                        account={account}
-                        teams={teams}
-                        requests={requests}
-                        first={reason === "failed" ? "create" : "join"}
-                        onTeam={open}
-                    />
-                    {waits ? <Button title={t.welcome.checkAgain} onPress={lookAgain} /> : null}
-                </>
-            ) : null}
-            {needsTeam && teams && teams.length > 1 ? (
-                <TeamList teams={teams} onChoose={(id) => void open(id)} />
-            ) : null}
-            <Button
-                variant="link"
-                title={t.welcome.other}
-                busy={leaving}
-                onPress={() => {
-                    setLeaving(true);
-                    void session.signOut();
-                }}
-            />
-            {/* The app with its settings never opens for who is in no team, and deleting the
-                account has to be possible from inside the app. */}
-            {chooses ? (
-                <Button
-                    // Taking away for good is red, here too.
-                    variant="danger"
-                    title={t.welcome.deleteAccount}
-                    onPress={() => router.push("/delete-account")}
+                <FirstPage
+                    account={account}
+                    door={door}
+                    teams={teams}
+                    requests={requests}
+                    reason={reason}
+                    problem={problem}
+                    waits={waits}
+                    onCheck={lookAgain}
+                    onStart={startOwn}
+                    onTeam={open}
+                    onOther={leave}
+                    leaving={leaving}
                 />
-            ) : null}
+            ) : (
+                <>
+                    <View style={{ gap: spacing.xs }}>
+                        <ThemedText variant="secondary">{t.welcome.title}</ThemedText>
+                        <ThemedText variant="title" accessibilityRole="header" selectable>
+                            {account.name}
+                        </ThemedText>
+                        <ThemedText variant="secondary" selectable>
+                            {account.email}
+                        </ThemedText>
+                    </View>
+                    {problem ? (
+                        <Notice kind="error" text={problem}>
+                            <Button variant="link" title={t.error.retry} onPress={again} />
+                        </Notice>
+                    ) : null}
+                    {starting && !problem ? (
+                        <View
+                            style={{
+                                alignItems: "center",
+                                gap: spacing.md,
+                                paddingVertical: spacing.lg,
+                            }}
+                        >
+                            <ActivityIndicator accessibilityElementsHidden />
+                            <ThemedText accessibilityLiveRegion="polite">
+                                {t.welcome.settingUp}
+                            </ThemedText>
+                        </View>
+                    ) : needsTeam && !teams && !problem ? (
+                        <ActivityIndicator accessibilityLabel={t.welcome.loading} />
+                    ) : null}
+                    {ready ? (
+                        <Button
+                            variant="primary"
+                            title={t.welcome.open}
+                            onPress={() => {
+                                if (!needsTeam || only) return void open(only?.id);
+                                setTeams(null);
+                                setAgreed(true);
+                            }}
+                        />
+                    ) : null}
+                    {needsTeam && teams && teams.length > 1 ? (
+                        <TeamList teams={teams} onChoose={(id) => void open(id)} />
+                    ) : null}
+                    <Button
+                        variant="link"
+                        title={t.welcome.other}
+                        busy={leaving}
+                        onPress={leave}
+                    />
+                </>
+            )}
         </FormScreen>
     );
 }

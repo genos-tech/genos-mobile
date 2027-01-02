@@ -146,9 +146,9 @@ test("a chat of several people takes ten; the rest cannot be chosen", async () =
     const nine = ["me", "b", "c", "d", "e", "f", "g", "h", "i"].map((id) => member(id));
     await show(chat(4, nine));
     await settle();
-    expect(screen.getByText("9 of 10 people")).toBeOnTheScreen();
+    expect(screen.getByText("0 chosen, room for 1 more")).toBeOnTheScreen();
     await fireEvent.press(box("Clara Lind"));
-    expect(screen.getByText("10 of 10 people")).toBeOnTheScreen();
+    expect(screen.getByText("1 chosen, room for 0 more")).toBeOnTheScreen();
     expect(box("Dan")).toBeDisabled();
     expect(box("Clara Lind")).toBeEnabled();
     await fireEvent.press(add());

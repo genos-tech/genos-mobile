@@ -98,6 +98,8 @@ function Chip({
                 alignItems: "center",
                 gap: 5,
                 minHeight: CHIP,
+                // A team's picture fills its square, and would touch the edges at large text.
+                paddingVertical: 3,
                 paddingHorizontal: 10,
                 borderRadius: CHIP / 2,
                 borderCurve: "continuous",

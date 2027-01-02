@@ -18,6 +18,7 @@ import type { WaitingReply } from "@/platform/push-replies";
 import { colors, MIN_TOUCH, spacing } from "@/theme";
 import { compose, type NamedPicture } from "@shared/compose";
 import type { Person } from "@shared/mentions";
+import { AI_APP_ID } from "@shared/ai-asks";
 import type { TaskPage } from "@shared/task-server";
 
 import type { EditingComment } from "./use-comment-actions";
@@ -74,7 +75,13 @@ export function CommentField({
     const key = `task:${id}`;
     const draft = useDraft(key);
     const [signs, setSigns] = useState(() => countSigns(draft));
-    const people = useNameable(page, signs);
+    const nameable = useNameable(page, signs);
+    const askable = page.asks?.supported === true;
+    const aiName = words.tasks.aiAsk.name;
+    const people = useMemo(
+        () => (askable ? [{ userId: AI_APP_ID, name: aiName }, ...nameable] : nameable),
+        [askable, aiName, nameable]
+    );
     const waiting = useWaitingComments(id);
     if (state.status !== "ready" || !tasks) return null;
     const { chats } = state.data;

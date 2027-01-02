@@ -18,7 +18,7 @@ export const tidyZh: typeof tidyEn = {
     moveStart: "开始 → {date}",
     moveDue: "截止 → {date}",
     moveMilestone: "里程碑 → {date}",
-    moveOther: "{task} → {date}",
+    moveOther: "{task}\n→ {date}",
     pickTask: "修改任务日期…",
     pickDue: "修改截止日期…",
     pickMilestone: "修改里程碑日期…",

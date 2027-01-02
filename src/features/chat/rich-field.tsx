@@ -175,13 +175,14 @@ export function fieldStyles(values: (typeof palette)["light"], scale: number): H
             ...list(bullet + 2 * scale, 8 * scale + spacing.sm),
         },
         ol: { markerColor: values.text, ...list(number, 2 * number + spacing.sm) },
-        // The box starts at the edge and is as large as in a message, at every text size.
+        // As large as the square of a sent message (a symbol of size 20 draws about 16), which
+        // also keeps two boxes apart. The words start where they do there.
         ulCheckbox: {
             boxColor: values.accentText,
-            boxSize: 20 * iconScaleOf(scale),
+            boxSize: 16 * iconScaleOf(scale),
             // eslint-disable-next-line no-restricted-syntax -- the library's own name
-            marginLeft: 0,
-            gapWidth: spacing.sm,
+            marginLeft: 2,
+            gapWidth: spacing.sm + 2,
         },
     };
 }

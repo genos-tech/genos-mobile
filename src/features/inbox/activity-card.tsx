@@ -40,6 +40,7 @@ export const ActivityCard = memo(function ActivityCard({
     now,
     onOpen,
     onDone,
+    onUnread,
     onPeek,
     onRemind,
     testPress,
@@ -54,6 +55,7 @@ export const ActivityCard = memo(function ActivityCard({
     now: number;
     onOpen: (key: string, target: Target | null) => void;
     onDone: (key: string) => void;
+    onUnread: (key: string) => void;
     onPeek: (key: string, peek: Peek, target: Target) => void;
     onRemind: (messageId: string) => void;
     testPress?: string;
@@ -69,17 +71,24 @@ export const ActivityCard = memo(function ActivityCard({
     // Of a message in a chat only: the phone has no reminder of a task or a note yet.
     const messageId =
         entry.kind === "feed" && entry.surface === null && entry.chatId ? entry.message?.id : null;
-    const leading: RowAction[] = read
-        ? []
-        : [
-              {
+    // Every row has this one, so that a held row never shows a menu with nothing in it.
+    const leading: RowAction[] = [
+        read
+            ? {
+                  key: "unread",
+                  title: t.swipe.unread,
+                  icon: "message.badge",
+                  color: "accentText",
+                  run: () => onUnread(entry.key),
+              }
+            : {
                   key: "done",
                   title: t.swipe.done,
                   icon: icons.done,
                   color: "ok",
                   run: () => onDone(entry.key),
               },
-          ];
+    ];
     const trailing: RowAction[] = messageId
         ? [
               {
@@ -96,7 +105,9 @@ export const ActivityCard = memo(function ActivityCard({
             ? { id: row.picture.userId, name: row.picture.person }
             : null;
     const justDone = useChanged(read);
-    const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, row.text, time];
+    // Only what a person wrote is read with its pictures' names.
+    const words = row.plain ? row.text : row.text && said(row.text);
+    const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, words, time];
     return (
         <View
             style={{
@@ -129,7 +140,7 @@ export const ActivityCard = memo(function ActivityCard({
                         >
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={said(label.filter(Boolean).join(". "))}
+                                accessibilityLabel={label.filter(Boolean).join(". ")}
                                 {...spokenActions(
                                     ...(looked
                                         ? [
@@ -165,7 +176,15 @@ export const ActivityCard = memo(function ActivityCard({
                                 }}
                             >
                                 <Picture of={row.picture} />
-                                <View style={{ flex: large ? undefined : 1, paddingBottom: GAP }}>
+                                <View
+                                    style={{
+                                        flex: large ? undefined : 1,
+                                        paddingBottom: GAP,
+                                        // Nothing stands beside the words then: they keep the
+                                        // same room on both sides.
+                                        paddingEnd: large ? START : 0,
+                                    }}
+                                >
                                     <SentenceText
                                         variant="secondary"
                                         sentence={row.sentence}
@@ -177,7 +196,11 @@ export const ActivityCard = memo(function ActivityCard({
                                             marks={row.marks}
                                             variant="secondary"
                                             numberOfLines={large ? undefined : 2}
-                                            text={row.text}
+                                            text={
+                                                row.plain
+                                                    ? [{ text: row.text, plain: true }]
+                                                    : row.text
+                                            }
                                         />
                                     ) : null}
                                 </View>
@@ -224,9 +247,7 @@ export const ActivityCard = memo(function ActivityCard({
                             ) : (
                                 <Press
                                     accessibilityRole="button"
-                                    accessibilityLabel={said(
-                                        `${t.inbox.done}: ${spoken(row.sentence)}`
-                                    )}
+                                    accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
                                     onPress={() => {
                                         haptics.selection();
                                         onDone(entry.key);

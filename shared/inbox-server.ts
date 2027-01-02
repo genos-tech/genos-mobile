@@ -32,6 +32,8 @@ export interface Question extends Base {
     text: string;
     options: string[];
     recommendation: string;
+    /** The option the recommendation names, as the server read it. Null when it is not sure. */
+    recommendedOption: string | null;
     /** A day, such as "2026-03-04". */
     due: string | null;
     /** Whose AI app asks: often this person's own. */
@@ -197,6 +199,7 @@ export function toQuestion(row: Row): Question | null {
             ? row.options.filter((option): option is string => !!text(option))
             : [],
         recommendation: text(row.recommendation),
+        recommendedOption: text(row.recommended_option) || null,
         due: text(row.due_date).slice(0, 10) || null,
         askedBy: isRow(row.asked_by)
             ? who({ userId: row.asked_by.id, userName: row.asked_by.name })
@@ -263,7 +266,11 @@ export function toFeed(row: Row): Feed | null {
                 : bodyOf(message as unknown as Message).slice(0, FIRST_BLOCKS),
             text: message.deletedAt ? "" : text(message.bodyText).slice(0, 500),
         },
-        meta: isRow(row.meta) ? row.meta : {},
+        // The task's title comes beside `meta` (MIP-4365), and is kept with it.
+        meta: {
+            ...(isRow(row.meta) ? row.meta : {}),
+            ...(text(row.taskTitle) && { taskTitle: text(row.taskTitle) }),
+        },
         read: row.isRead === true,
     };
 }

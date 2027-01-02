@@ -1,4 +1,5 @@
 /** The tab: the to-dos, the person's own tasks and the projects. */
+import { statusWord } from "./status";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { View } from "react-native";
@@ -69,7 +70,7 @@ export function TasksScreen({ onReady }: { onReady?: () => void }) {
                 key,
                 t.tasks.groups[key],
                 some,
-                (row) => ({ status: row.status, detail: row.projectName }),
+                (row) => ({ status: statusWord(row.status, t), detail: row.projectName }),
                 // One group alone is the whole list, which is not cut.
                 groups.length > 1
                     ? { open: isOpen(section), toggle: () => toggle(section) }

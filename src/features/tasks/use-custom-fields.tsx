@@ -28,7 +28,7 @@ export interface CustomRow {
     change: () => void;
 }
 
-export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
+export function useCustomFields(task: TaskPage["task"] | undefined): CustomRow[] {
     const t = useMessages();
     const times = useTimes();
     const tasks = useTasks();
@@ -37,7 +37,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
     const scale = useIconScale();
     const [fields, setFields] = useState<CustomField[]>([]);
     const [people, setPeople] = useState<Person[]>([]);
-    const { id, projectId, values } = task;
+    const { id = "", projectId = null, values } = task ?? {};
 
     useEffect(() => {
         if (!tasks || offline || projectId === null) return;
@@ -105,6 +105,7 @@ export function useCustomFields(task: TaskPage["task"]): CustomRow[] {
             openPick(router, {
                 title: field.name,
                 search: t.newChat.search,
+                people: true,
                 options: [
                     {
                         key: "",

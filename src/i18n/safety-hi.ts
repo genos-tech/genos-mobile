@@ -13,6 +13,8 @@ export const safetyHi: Strings<typeof safetyEn> = {
         sending: "भेजा जा रहा है…",
         sendLabel: "रिपोर्ट भेजें",
         reason: "कारण",
+        /** Over the reasons. */
+        question: "क्या गड़बड़ है?",
         reasons: {
             harassment: "उत्पीड़न या धमकाना",
             hate: "नफ़रत या धमकियाँ",
@@ -127,6 +129,8 @@ export const safetyHi: Strings<typeof safetyEn> = {
         link: "एक जाना-पहचाना धोखाधड़ी वाला लिंक",
         file: "एक खतरनाक फ़ाइल",
         word: "एक ऐसा शब्द जिसकी अनुमति नहीं है",
+        /** In place of "word" and the quoted word after it. */
+        wordNamed: "“{found}” शब्द की अनुमति नहीं है",
         cropped:
             "क्रॉप की गई एक फ़ोटो जिसे प्रोसेस नहीं किया जा सकता (पहले इसे JPEG के रूप में सहेजें)",
         quoted: "“{found}”",

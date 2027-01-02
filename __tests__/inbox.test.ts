@@ -1,5 +1,5 @@
 import { ApiError } from "@shared/api";
-import type { Inbox } from "@shared/inbox";
+import { type Inbox, kindOf } from "@shared/inbox";
 
 import {
     activity,
@@ -915,4 +915,83 @@ test("mark all from before the app knew of hidden notices does not sweep them up
         server.items.every((row) => row === notice || row.itemType === 4 || row.isRead)
     );
     expect(notice.isRead).not.toBe(true);
+});
+
+/** The feed as the server writes each kind: a close and an assignment under another's type. */
+const kinds = () => {
+    const server = new FakeServer();
+    server.items = [item(3, 9)];
+    server.activities = [
+        activity("mention"),
+        activity("reply", { activityType: 1 }),
+        activity("closed", { activityType: 1, meta: { taskClosed: true } }),
+        activity("reaction", { activityType: 2 }),
+        activity("given", { meta: { taskAssign: true } }),
+        activity("assigned", { activityType: 4 }),
+        activity("app", { activityType: 6, surfaceType: 10 }),
+    ];
+    return server;
+};
+
+test("each row is one kind or none, by what the server says of it", async () => {
+    const { inbox } = await testInbox(kinds());
+    await inbox.onConnected();
+    const of = Object.fromEntries(
+        inbox.get().activities.map(({ entry }) => [entry.key, kindOf(entry)])
+    );
+    expect(of).toEqual({
+        "feed:mention": "mention",
+        "feed:reply": "comment",
+        "feed:closed": null,
+        "feed:reaction": "reaction",
+        "feed:given": "assigned",
+        "feed:assigned": "assigned",
+        "feed:app": null,
+        "item:3": null,
+    });
+});
+
+test("marking one kind marks only those, and never everything up to a number", async () => {
+    jest.useFakeTimers({ doNotFake: ["setImmediate"] });
+    try {
+        const server = kinds();
+        server.items = [item(3, 9), item(4, 10)];
+        const { inbox } = await testInbox(server);
+        await inbox.onConnected();
+        const done = (await inbox.markAll(1_000, (entry) => kindOf(entry) === "assigned"))!;
+        expect(done.count).toBe(2);
+        jest.advanceTimersByTime(1_000);
+        await settled(() => server.activities.filter((row) => row.isRead === true).length === 2);
+        expect(
+            server.activities.filter((row) => row.isRead === true).map((row) => row.id)
+        ).toEqual(["given", "assigned"]);
+        expect(server.items.some((row) => row.isRead === true)).toBe(false);
+        expect(marking(server)).toEqual(["PUT /api/v3/activities/read-batch/"]);
+        // None of that kind is left.
+        expect(await inbox.markAll(0, (entry) => kindOf(entry) === "assigned")).toBeNull();
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+test("one made new again right after mark all stays new on the server", async () => {
+    jest.useFakeTimers({ doNotFake: ["setImmediate"] });
+    try {
+        // Three of the inbox's own rows, which one call marks up to the newest.
+        const server = new FakeServer();
+        server.items = [item(10, 10), item(11, 10), item(12, 10)];
+        const { inbox, store } = await testInbox(server);
+        await inbox.onConnected();
+        await inbox.markAll(1_000);
+        await inbox.mark("item:10", false);
+        await settled(() => marking(server).length === 1);
+        for (let i = 0; i < 50; i += 1) await new Promise((done) => setImmediate(done));
+        jest.advanceTimersByTime(1_000);
+        await settled(() => server.items.slice(1).every((row) => row.isRead === true));
+        for (let i = 0; i < 50; i += 1) await new Promise((done) => setImmediate(done));
+        expect(server.items[0]!.isRead).toBe(false);
+        expect(await store.waiting()).toEqual([]);
+    } finally {
+        jest.useRealTimers();
+    }
 });

@@ -37,7 +37,14 @@ export function ProjectTitle({
             }
         >
             {/* The bar has a fixed height, as the system's own title has. */}
-            <ThemedText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            <ThemedText
+                variant="headline"
+                numberOfLines={1}
+                // A Japanese name has no space to break at: a little smaller beats cut off.
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                maxFontSizeMultiplier={1.2}
+            >
                 {name}
             </ThemedText>
         </BarLink>

@@ -5,7 +5,6 @@ import { View } from "react-native";
 import { FoldRow } from "@/components/fold-row";
 import { CardRow, type Place, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -15,13 +14,13 @@ import { format } from "@shared/format";
 import { dayOf, milestonesOf, statusName, statusRow } from "@shared/task-list";
 import type { CustomStatus, Milestone, Sprint } from "@shared/task-server";
 
-import { dueText, StatusIcon, tintOf } from "./status";
+import { dueText, StatusIcon, tintOf, statusWord } from "./status";
 import type { ListRow } from "./task-list";
 
 const ICON = 24;
 const GAP = 12;
 
-function Bar({ closed, total }: { closed: number; total: number }) {
+export function Bar({ closed, total }: { closed: number; total: number }) {
     return (
         <View
             style={{
@@ -52,13 +51,12 @@ function MilestoneLine({
     const times = useTimes();
     const today = useToday();
     const scale = useIconScale();
-    const spokenOf = useSpokenEmoji();
     const { closed, total, title, status } = milestone;
     const due = dueText(milestone, today, times, t);
     const done = format(t.tasks.plan.done, { closed, total });
     const label = [
         title,
-        statusName(milestone, names),
+        statusWord(statusName(milestone, names), t),
         done,
         due ? format(t.tasks.said.due, { day: due.text }) : "",
     ];
@@ -67,7 +65,7 @@ function MilestoneLine({
             first={first}
             last={last}
             indent={ICON * scale + GAP}
-            label={spokenOf(label.filter(Boolean).join(". "))}
+            label={label.filter(Boolean).join(". ")}
             onPress={() => openScreen({ screen: "task", id: milestone.taskId })}
             style={{ flexDirection: "row", gap: GAP, paddingVertical: 11 }}
         >
@@ -79,7 +77,7 @@ function MilestoneLine({
                 />
             </View>
             <View style={{ flex: 1, gap: 6 }}>
-                <EmojiText style={{ fontWeight: "500" }} text={title} />
+                <ThemedText style={{ fontWeight: "500" }}>{title}</ThemedText>
                 <Bar closed={closed} total={total} />
                 <View
                     style={{

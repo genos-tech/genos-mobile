@@ -15,8 +15,22 @@ set -euo pipefail
 app="$1"
 out="$2"
 bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
-runtime="$(xcrun simctl list runtimes ios available -j | python3 -c \
-    'import json,sys; r=json.load(sys.stdin)["runtimes"]; print(max(r, key=lambda x: [int(p) for p in x["version"].split(".")])["identifier"])')"
+# The newest iOS runtime the chosen Xcode can drive that takes the phone, as in simulator-check.sh.
+sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
+runtime_for() {
+    xcrun simctl list runtimes ios available -j | SDK="$sdk" PHONE="$1" python3 -c '
+import json, os, sys
+def parts(text):
+    return [int(p) for p in text.split(".")]
+sdk = parts(os.environ["SDK"])[:2]
+runtimes = [
+    r for r in json.load(sys.stdin)["runtimes"]
+    if parts(r["version"])[:2] <= sdk
+    and any(d["name"] == os.environ["PHONE"] for d in r.get("supportedDeviceTypes", []))
+]
+print(max(runtimes, key=lambda r: parts(r["version"]))["identifier"])
+'
+}
 
 device=""
 done_with_device() {
@@ -129,6 +143,10 @@ for model in "${models[@]}"; do
         continue
     fi
     done_with_device
+    runtime="$(runtime_for "${model%, open}")" || {
+        echo "No iOS runtime here takes the ${model%, open}: its pictures are left out."
+        continue
+    }
     device="$(xcrun simctl create genos-store "${model%, open}" "$runtime")"
     xcrun simctl boot "$device"
     xcrun simctl bootstatus "$device" -b >/dev/null
@@ -150,9 +168,10 @@ for model in "${models[@]}"; do
         folder="$out/$size/$code"
         mkdir -p "$folder"
         # The order is the order on the page. The list and its reasons: the store page draft.
-        take 1-chats chats light
-        take 2-thread thread light -genosTestPath /chat/test-chat-2/thread/test-chat-2-2
-        take 3-inbox inbox light -genosTestPath "/inbox?view=updates"
+        # Agent work comes first: what the person's AI apps did. The store takes ten, so no updates.
+        take 1-agents agents light -genosTestPath "/inbox?view=agents"
+        take 2-chats chats light
+        take 3-thread thread light -genosTestPath /chat/test-chat-2/thread/test-chat-2-2
         take 4-tasks tasks light -genosTestPath /tasks
         take 5-task task light -genosTestPath /task/test-task-214
         take 6-ask ask light -genosTestPath /ask -genosTestAsk done

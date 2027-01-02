@@ -38,6 +38,7 @@ import { myTeams } from "@shared/teams";
 import { breakableAddress } from "./breakable-address";
 import { api, session, useSessionState } from "./session";
 import { testTeams } from "./test-session";
+import { useAiApps } from "./use-ai-apps";
 
 const PICTURE = 56;
 const ICON = 22;
@@ -59,6 +60,7 @@ export function AccountScreen() {
     const safetyOn = useSafetyOn();
     const huddlesOn = useHuddlesOn();
     const sound = useChosenSound();
+    const aiApps = useAiApps();
     const account = state.status === "signed-in" ? state.account : null;
     // A guest is not in the list, so what they have now could not be shown nor cleared.
     const { person } = usePerson(account?.userId ?? "");
@@ -168,8 +170,16 @@ export function AccountScreen() {
                 />
             </View>
             <View>
+                {/* What Genos is for: without one, nothing records itself. */}
                 <Row
-                    place={{ first: true, last: !pushBuilt && !huddlesOn }}
+                    place={{ first: true, last: false }}
+                    icon="puzzlepiece.extension"
+                    text={t.account.aiApps}
+                    value={aiApps ? aiApps.join(", ") || t.account.noAiApps : undefined}
+                    onPress={() => router.push("/settings?tab=aiApps")}
+                />
+                <Row
+                    place={{ first: false, last: !pushBuilt && !huddlesOn }}
                     icon="gearshape"
                     text={t.account.settings}
                     onPress={() => router.push("/settings")}

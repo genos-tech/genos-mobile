@@ -346,7 +346,7 @@ test("a task's id finds the task: in a place that is kept for it until the serve
     await act(async () =>
         answered({ taskId: 40, displayId: "KSK-40", title: "Old task", status: { status: "WIP" } })
     );
-    await press(/^Old task\. WIP\. KSK-40/);
+    await press(/^Old task\. In progress\. KSK-40/);
     expect(mockPush).toHaveBeenLastCalledWith("/task/40");
 });
 
@@ -461,7 +461,7 @@ test("a search that is not complete says so, and can be tried again", async () =
     expect(
         screen.getByText("Genos couldn’t search everything. Some results may be missing.")
     ).toBeOnTheScreen();
-    expect(speak).toHaveBeenLastCalledWith("Nothing found for “text”", { queue: true });
+    expect(speak).toHaveBeenLastCalledWith("Nothing found for “text” in Notes", { queue: true });
     kept.server.search = () => ({ results: [] });
     await press("Try again");
     await wait();

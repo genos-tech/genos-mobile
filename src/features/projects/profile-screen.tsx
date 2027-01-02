@@ -16,6 +16,7 @@ import {
     HEAD_PICTURE,
     PersonRow,
     ProfileHead,
+    PERSON_PICTURE,
 } from "@/components/profile";
 import { placeOf } from "@/components/rows";
 import { ShowMoreRow, useShowAll } from "@/components/show-more-row";
@@ -172,6 +173,7 @@ export function ProjectProfileScreen({ id, onReady }: { id: number; onReady?: ()
                     <ActionRow
                         place={{ first: true, last: false }}
                         icon="person.badge.plus"
+                        iconRoom={PERSON_PICTURE}
                         text={t.chatPage.add.title}
                         color="accentText"
                         onPress={() => router.push(`/add-people?project=${id}`)}

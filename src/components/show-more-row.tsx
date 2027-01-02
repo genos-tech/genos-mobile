@@ -28,7 +28,8 @@ export const FIRST_FEW = 5;
 
 /** What of a section is drawn, and whether it ends with the row that opens or closes it. */
 export function firstFew<T>(items: readonly T[], open: boolean, few = FIRST_FEW) {
-    const more = items.length > few;
+    // A row that would hide one row only is that row's place, so the row shows instead.
+    const more = items.length > few + 1;
     return { shown: more && !open ? items.slice(0, few) : items, more };
 }
 

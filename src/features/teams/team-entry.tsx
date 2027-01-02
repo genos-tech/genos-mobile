@@ -1,4 +1,4 @@
-/** Join a team or create one: in the welcome for who has none, and on a screen of its own. */
+/** Join a team or create one, on a screen of its own; on the first page only the way to join. */
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 
@@ -51,7 +51,7 @@ export function TeamEntry({
     account,
     teams,
     requests,
-    first = "join",
+    joinOnly = false,
     onTeam,
 }: {
     door: TeamDoor;
@@ -59,13 +59,14 @@ export function TeamEntry({
     /** Those the person is in. */
     teams: readonly Team[];
     requests: Requests;
-    first?: Way;
+    /** For a person who chose "I have an invitation": they are not offered to create one. */
+    joinOnly?: boolean;
     /** Opens it. The person is in it by now. */
     onTeam: (id: string) => Promise<unknown>;
 }) {
     const messages = useMessages();
     const t = messages.joinTeam;
-    const [way, setWay] = useState<Way>(first);
+    const [way, setWay] = useState<Way>("join");
     // Both stay while the person looks at the other way.
     const [entry, setEntry] = useState("");
     const [name, setName] = useState("");
@@ -185,20 +186,22 @@ export function TeamEntry({
     return (
         <View style={{ gap: spacing.md }}>
             {requests.all.length ? <Asked requests={requests.all} teams={teams} /> : null}
-            <View style={{ flexDirection: "row" }}>
-                <Segments
-                    options={[
-                        { value: "join", label: t.join, icon: "person.badge.plus" },
-                        { value: "create", label: t.create, icon: "plus" },
-                    ]}
-                    value={way}
-                    onChange={(next) => {
-                        if (running.current) return;
-                        setProblem(null);
-                        setWay(next);
-                    }}
-                />
-            </View>
+            {joinOnly ? null : (
+                <View style={{ flexDirection: "row" }}>
+                    <Segments
+                        options={[
+                            { value: "join", label: t.join, icon: "person.badge.plus" },
+                            { value: "create", label: t.create, icon: "plus" },
+                        ]}
+                        value={way}
+                        onChange={(next) => {
+                            if (running.current) return;
+                            setProblem(null);
+                            setWay(next);
+                        }}
+                    />
+                </View>
+            )}
             {way === "join" ? (
                 <>
                     <View style={{ gap: spacing.sm }}>
@@ -290,7 +293,7 @@ function FoundCard({ found }: { found: Found }) {
 }
 
 /** What the person asked for, first of all: it is what they came back to look at. */
-function Asked({ requests, teams }: { requests: JoinRequest[]; teams: readonly Team[] }) {
+export function Asked({ requests, teams }: { requests: JoinRequest[]; teams: readonly Team[] }) {
     const t = useMessages().joinTeam;
     const open = requests.filter(({ teamId }) => !teams.some(({ id }) => id === teamId));
     return open.map(({ teamId, name, state }) => (

@@ -5,6 +5,8 @@ import {
     type ReactNode,
     useEffect,
     useEffectEvent,
+    useMemo,
+    useSyncExternalStore,
     useRef,
     useState,
 } from "react";
@@ -34,6 +36,8 @@ import { haptics } from "@/platform/haptics";
 import { markCheck, testQuery } from "@/platform/simulator-check";
 import { useTestPress } from "@/platform/test-press";
 import { colors, MIN_TOUCH, spacing, type, useLargeText } from "@/theme";
+import { AI_APP_ID } from "@shared/ai-asks";
+import type { ChatAsksStore } from "@shared/chat-asks";
 import { compose, joinDrafts, type NamedPicture } from "@shared/compose";
 import { insertMention, matchPeople, mentionQuery, type Person } from "@shared/mentions";
 import type { Message } from "@shared/messages";
@@ -90,6 +94,15 @@ type Write = (
     alsoInChat?: boolean
 ) => Promise<void>;
 
+/** Does the "@" list of this chat offer "AI app"? Asked once somebody types "@". */
+function useAskable(store: ChatAsksStore, channelId: string, signs: number): boolean {
+    const supported = useSyncExternalStore(store.subscribe, () => store.get(channelId).supported);
+    useEffect(() => {
+        if (signs) void store.load(channelId);
+    }, [store, channelId, signs]);
+    return supported;
+}
+
 /**
  * The field of a chat or a thread. While a message is edited it takes the place of the new one,
  * whose text comes back afterwards.
@@ -123,7 +136,16 @@ export function MessageField({
     const t = useMessages();
     const draft = useDraft(draftKey);
     const [signs, setSigns] = useState(() => countSigns(draft));
-    const people = usePeople(channelId, messages, signs);
+    const members = usePeople(channelId, messages, signs);
+    const askable = useAskable(data.chatAsks, channelId, signs);
+    const { name: aiName, chatHint } = t.tasks.aiAsk;
+    const people = useMemo(
+        () =>
+            askable
+                ? [{ userId: AI_APP_ID, name: aiName, detail: chatHint }, ...members]
+                : members,
+        [askable, aiName, chatHint, members]
+    );
     const shared = { people, onSigns: setSigns };
     const chosen = useChosenFiles(data, draftKey);
     const notice = useRefusedLine(data.refusals, draftKey);
@@ -536,7 +558,8 @@ export function Composer({
 
     return (
         <View style={{ gap: spacing.sm }}>
-            {appDraft && !(appDraft.state === "used" && written.trim()) ? (
+            {/* The names take its place while one is chosen: both would push the messages away. */}
+            {appDraft && !offered.length && !(appDraft.state === "used" && written.trim()) ? (
                 <AppDraftCard
                     field={appDraft}
                     hasText={written.trim() !== ""}

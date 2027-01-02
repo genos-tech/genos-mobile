@@ -2,7 +2,7 @@
 import { aiAppPath, aiAppSentence, type AiAppWords } from "./ai-app-notice";
 import { contentText, previewOf } from "./body";
 import type { RowWords } from "./chat-row";
-import { format } from "./format";
+import { clip, format } from "./format";
 import {
     type Entry,
     type Feed,
@@ -37,6 +37,8 @@ export interface InboxWords {
         mentionedIn: string;
         replied: string;
         commented: string;
+        /** An AI app of the person's own that Genos has no name for. */
+        yourApp: string;
         reacted: string;
         assigned: string;
         assignedYou: string;
@@ -88,6 +90,8 @@ export interface Sentence {
     before: string;
     name: string;
     after: string;
+    /** A reaction named in `after`: the one part of a sentence that may be a picture. */
+    emoji?: string;
 }
 
 export interface ActivityRow {
@@ -95,6 +99,8 @@ export interface ActivityRow {
     picture: { person: string; userId?: string } | { ai: ViaApp } | "bell" | "genos" | "app";
     sentence: Sentence;
     text: string;
+    /** `text` is names or titles, or Genos's own words: plain, never pictures. */
+    plain?: boolean;
     /** The real mentions and links in `text` (`marks.ts`). */
     marks?: string[];
     /** The AI app it was written through, only on rows that say so: for its mark, and in words. */
@@ -195,13 +201,36 @@ function feedTarget({ message, meta, surface, chatId }: Feed): Target | null {
     return root && chat ? { thread: { chatId: chat, rootId: root } } : chatTarget(chatId);
 }
 
+/**
+ * An AI app writes under its owner's account, so to the owner "Ken mentioned you" is wrong: the
+ * app did it, and the push says so (`actor_name_of` of genos-api). Everybody else reads the
+ * person, with the app's mark beside it.
+ */
+function ownApp({ actor, meta }: Feed, userId: string): { family?: ViaApp } | null {
+    const via = meta.via as { kind?: unknown } | undefined;
+    const byApp = via?.kind === "oauth" || via?.kind === "api_key";
+    return byApp && actor?.userId === userId ? { family: writtenBy(meta) } : null;
+}
+
+/** As much of a task's title as stands inside a sentence. */
+const TITLE_IN_SENTENCE = 48;
+
 function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: string): Sentence {
     const { actor, message, meta, surface, type } = entry;
     const { said } = words;
-    const name = closedByGenos(entry) ? GENOS : actor?.name || words.someone;
+    const app = ownApp(entry, userId);
+    const name = closedByGenos(entry)
+        ? GENOS
+        : app
+          ? (VIA_APP_NAMES[app.family!] ?? said.yourApp)
+          : actor?.name || words.someone;
     const aboutTask = surface === Surface.task || !!message?.commentId || !!message?.taskId;
+    // A task by its title; by its number when the server sent none.
     const place = aboutTask
-        ? string(meta.displayId) || message?.displayId || ""
+        ? clip(string(meta.taskTitle), TITLE_IN_SENTENCE) ||
+          string(meta.displayId) ||
+          message?.displayId ||
+          ""
         : surface !== null
           ? string(meta.noteTitle) || words.note
           : entry.chatId && chats.name(entry.chatId);
@@ -222,7 +251,8 @@ function feedSentence(entry: Feed, words: InboxWords, chats: ChatNames, userId: 
             : named(said.replied, name);
     }
     if (type === FeedType.reaction) {
-        return named(said.reacted, name, { emoji: string(meta.emoji) });
+        const emoji = string(meta.emoji);
+        return { ...named(said.reacted, name, { emoji }), emoji };
     }
     return plain(said.news);
 }
@@ -249,6 +279,7 @@ function appRow({ meta }: Feed, words: InboxWords): ActivityRow {
                       .filter(Boolean)
                       .join(", ")
                 : "",
+        plain: true,
         target: path ? targetOf(path) : null,
     };
 }
@@ -319,6 +350,7 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
             text: string(optionals.task_title)
                 ? format(repeat[reason], { title: string(optionals.task_title) })
                 : "",
+            plain: true,
             target: noticeTarget(entry, chats),
         };
     }
@@ -330,6 +362,7 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
             picture: "genos",
             sentence: plain(own || fallback),
             text: sells(text) ? "" : text.replace(/[*_#`]+/g, ""),
+            plain: true,
             target: { report: entry.key },
         };
     }
@@ -338,6 +371,7 @@ function itemRow(entry: Item, words: InboxWords, rows: RowWords, chats: ChatName
         picture: sender ? pictureOf(sender, words) : "genos",
         sentence: plain(title || lines[0] || words.said.news),
         text: title ? text : (lines[1] ?? ""),
+        plain: true,
         marks: bodyMarks(body, rows.refs),
         target: noticeTarget(entry, chats),
     };
@@ -361,11 +395,29 @@ export function activityRow(
     if (entry.kind === "item") return itemRow(entry, words, rows, chats);
     if (entry.surface === Surface.app || entry.type === FeedType.app) return appRow(entry, words);
     const { message, meta } = entry;
+    const own = closedByGenos(entry) ? null : ownApp(entry, userId);
+    const sentence = feedSentence(entry, words, chats, userId);
+    const stored = message
+        ? wordsOf(message.body, message.text, rows)
+        : string(meta.firstLineContent);
+    // A task's card can say just its title, which the sentence has said already.
+    const title = string(meta.taskTitle).trim();
+    const said =
+        !!title &&
+        stored.trim() === title &&
+        spoken(sentence).includes(clip(title, TITLE_IN_SENTENCE));
     return {
-        ...viaOf(entry, words),
-        picture: closedByGenos(entry) ? "genos" : pictureOf(entry.actor, words),
-        sentence: feedSentence(entry, words, chats, userId),
-        text: message ? wordsOf(message.body, message.text, rows) : string(meta.firstLineContent),
+        // The sentence names the app already, and its mark is the picture.
+        ...(!own && viaOf(entry, words)),
+        picture: closedByGenos(entry)
+            ? "genos"
+            : own
+              ? own.family
+                  ? { ai: own.family }
+                  : "app"
+              : pictureOf(entry.actor, words),
+        sentence,
+        text: said ? "" : stored,
         ...(message && { marks: bodyMarks(message.body, rows.refs) }),
         target: feedTarget(entry),
     };
@@ -503,9 +555,5 @@ function boldOf(body: unknown, rows: RowWords): string {
 
 export const questionTarget = ({ taskId, commentId }: Question): Target | null =>
     taskTarget(taskId, commentId);
-
-/** The option the asking app would choose. */
-export const isRecommended = ({ recommendation }: Question, option: string): boolean =>
-    option.trim().toLowerCase() === recommendation.trim().toLowerCase();
 
 export const isQuestion = (entry: Entry): entry is Question => entry.kind === "question";

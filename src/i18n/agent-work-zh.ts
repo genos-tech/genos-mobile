@@ -29,12 +29,13 @@ export const agentWorkZh: Strings<typeof agentWorkEn> = {
     pickedUpBy: "{app} 已取走 {time}",
     pickedUpByApp: "你的 AI 应用已取走 {time}",
     openTask: "打开任务",
-    quiet: "目前没有可显示的代理工作。",
+    quiet: "你的 AI 应用正在处理的工作会显示在这里。",
     loadFailed: "无法加载代理工作",
     loadFailedBody: "Genos 没有响应。内容没有丢失。",
     offlineBody: "当前离线。连接后会显示在这里。",
     offline: "离线。截至 {time}",
-    introTitle: "不用问，就能看到 Claude 在做什么",
-    introBody: "只需连接一次 Claude。之后照常使用即可：它记录的任务、进展和决定都会显示在这里。",
-    introButton: "连接 Claude",
+    introTitle: "不用问，就能看到你的 AI 应用在做什么",
+    introBody:
+        "只需连接一次你的 AI 应用。之后照常使用即可：它记录的任务、进展和决定都会显示在这里。",
+    introButton: "连接你的 AI",
 };

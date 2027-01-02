@@ -20,6 +20,7 @@ import { type Invited, MOST_INVITES, readEmails } from "@shared/team-admin";
 
 import { EditForm } from "./edit-form";
 import { useSaving } from "./use-my-profile";
+import { useTeam } from "./use-people";
 
 const SIGNS: Record<Invited["status"], [SymbolViewProps["name"], ColorValue]> = {
     sent: ["checkmark.circle.fill", colors.ok],
@@ -37,6 +38,7 @@ export function InviteScreen() {
     const [text, setText] = useState("");
     const [results, setResults] = useState<Invited[] | null>(null);
     const { busy, problem, say, clear, run } = useSaving(words);
+    const { team } = useTeam();
 
     const send = (typed: string) => {
         const { emails, wrong } = readEmails(typed);
@@ -67,39 +69,45 @@ export function InviteScreen() {
 
     if (results) return <Results results={results} />;
     return (
-        <EditForm
-            screen="invite"
-            changed={!!text.trim()}
-            ready={!!admin}
-            busy={busy}
-            problem={problem}
-            save={words.send}
-            saving={words.sending}
-            onSave={() => void send(text)}
-        >
-            <View style={{ gap: spacing.xs }}>
-                <TextField
-                    label={words.field}
-                    value={text}
-                    multiline
-                    autoFocus
-                    editable={!busy}
-                    keyboardType="email-address"
-                    textContentType="emailAddress"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    spellCheck={false}
-                    onChangeText={(next) => {
-                        clear();
-                        setText(next);
-                    }}
-                    style={{ minHeight: 72, textAlignVertical: "top" }}
-                />
-                <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
-                    {words.hint}
-                </ThemedText>
-            </View>
-        </EditForm>
+        <>
+            {/* With several teams one would else invite into the wrong one. */}
+            {team?.name ? (
+                <Stack.Screen options={{ title: format(words.titleTo, { team: team.name }) }} />
+            ) : null}
+            <EditForm
+                screen="invite"
+                changed={!!text.trim()}
+                ready={!!admin}
+                busy={busy}
+                problem={problem}
+                save={words.send}
+                saving={words.sending}
+                onSave={() => void send(text)}
+            >
+                <View style={{ gap: spacing.xs }}>
+                    <TextField
+                        label={words.field}
+                        value={text}
+                        multiline
+                        autoFocus
+                        editable={!busy}
+                        keyboardType="email-address"
+                        textContentType="emailAddress"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        spellCheck={false}
+                        onChangeText={(next) => {
+                            clear();
+                            setText(next);
+                        }}
+                        style={{ minHeight: 72, textAlignVertical: "top" }}
+                    />
+                    <ThemedText variant="footnote" style={{ paddingHorizontal: ROW_START }}>
+                        {words.hint}
+                    </ThemedText>
+                </View>
+            </EditForm>
+        </>
     );
 }
 

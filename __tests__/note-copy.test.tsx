@@ -266,8 +266,8 @@ test("a copy never comes back over an editor that was in use", async () => {
 test("a heading stops growing before it fills a phone set to large text", async () => {
     net.offline = true;
     await open();
-    // Level 2: 32 points, up to 64.
-    expect(screen.getByText("Goal")).toHaveProp("maxFontSizeMultiplier", 2);
+    // Level 2: 21 points, up to 64.
+    expect(screen.getByText("Goal").props.maxFontSizeMultiplier).toBeCloseTo(64 / 21);
     // Body text follows the phone all the way.
     expect(screen.getByText("Print two tickets").props.maxFontSizeMultiplier).toBeUndefined();
 });

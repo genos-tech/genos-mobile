@@ -25,7 +25,10 @@ touch "$out/.started" # only reports of a crash from after this are this run's
 # The newest iOS runtime the chosen Xcode can drive, on its current standard iPhone. A runner image
 # can carry a runtime newer than the chosen Xcode, which refuses the device ("Incompatible device").
 sdk="$(xcrun --sdk iphonesimulator --show-sdk-version)"
-runtime="$(xcrun simctl list runtimes ios available -j | SDK="$sdk" python3 -c '
+# runtime_for <phone>: the newest such runtime that takes that phone, or a failure. One runtime
+# does not take all: the iPhone Duo has one of its own beside the one of the other phones.
+runtime_for() {
+    xcrun simctl list runtimes ios available -j | SDK="$sdk" PHONE="$1" python3 -c '
 import json, os, sys
 def parts(text):
     return [int(p) for p in text.split(".")]
@@ -33,10 +36,12 @@ sdk = parts(os.environ["SDK"])[:2]
 runtimes = [
     r for r in json.load(sys.stdin)["runtimes"]
     if parts(r["version"])[:2] <= sdk
-    and any(d["name"] == "iPhone 17" for d in r.get("supportedDeviceTypes", []))
+    and any(d["name"] == os.environ["PHONE"] for d in r.get("supportedDeviceTypes", []))
 ]
 print(max(runtimes, key=lambda r: parts(r["version"]))["identifier"])
-')"
+'
+}
+runtime="$(runtime_for 'iPhone 17')"
 echo "simulator: $runtime (SDK $sdk)"
 device="$(xcrun simctl create genos-check 'iPhone 17' "$runtime")"
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true' EXIT
@@ -78,6 +83,13 @@ running() {
 written() {
     local rest="${wrote#*"    $1 = "}" newline=$'\n'
     [ "$rest" = "$wrote" ] || printf '%s' "${rest%%"$newline"*}"
+}
+
+# screenshot <file>: the screen of the phone. A phone with two screens (iPhone Duo) is told which
+# one by `display`: `simctl` refuses to choose.
+display=""
+screenshot() {
+    xcrun simctl io "$device" screenshot ${display:+"--display=$display"} "$1" >/dev/null
 }
 
 # limited <seconds> <command...>: macOS has no `timeout`.
@@ -162,7 +174,7 @@ drawn() {
             echo "NOTE $name: the picture is empty, taking it again."
         fi
         sleep 2
-        if ! xcrun simctl io "$device" screenshot "$file" >/dev/null; then
+        if ! screenshot "$file"; then
             echo "FAIL $name: no screenshot." >&2
             return 1
         fi
@@ -224,7 +236,7 @@ shot() {
     # with a web part.
     local seen="" store="" part="" wanted="" wanted_part=""
     case "$screen" in
-        sign-in | sign-in-email | two-step | apple-account | welcome | update) ;; # nothing is opened before it is clear for whom
+        sign-in | sign-in-email | two-step | apple-account | welcome | first-invitation | update) ;; # nothing is opened before it is clear for whom
         *)
             wanted="encrypted"
             wanted_part="ready"
@@ -243,7 +255,7 @@ shot() {
         sleep 0.5
     done
     sleep 1.5 # let the launch screen fade
-    if ! xcrun simctl io "$device" screenshot "$out/$name.png" >/dev/null; then
+    if ! screenshot "$out/$name.png"; then
         echo "FAIL $name: no screenshot." >&2
         return 1
     fi
@@ -390,6 +402,13 @@ check choose-team-japanese light welcome "${team[@]}" "${japanese[@]}"
 # A person in no team: their workspace is being made, or they join a team or create one here.
 none=(-genosTestSession 1)
 check no-team-light light welcome "${none[@]}" -genosTestPath /no-team
+check no-team-dark dark welcome "${none[@]}" -genosTestPath /no-team
+check no-team-japanese light welcome "${none[@]}" -genosTestPath /no-team "${japanese[@]}"
+# "I have an invitation": the field, and the way back.
+first=(-genosTestPath /no-team -genosTestPress first-invitation)
+check no-team-invitation-light light first-invitation "${none[@]}" "${first[@]}"
+more check no-team-invitation-japanese dark first-invitation "${none[@]}" "${first[@]}" "${japanese[@]}"
+more largest no-team-invitation-large-text light first-invitation "${none[@]}" "${first[@]}"
 # The page behind "Delete account" is the web's and needs a real sign-in: the link alone is seen.
 more largest no-team-large-text light welcome "${none[@]}" -genosTestPath /no-team
 more check no-team-starting-light light welcome "${none[@]}" -genosTestPath /no-team-starting
@@ -421,6 +440,8 @@ check chats-light light chats "${chats[@]}"
 check chats-dark dark chats "${chats[@]}"
 check chats-japanese light chats "${chats[@]}" "${japanese[@]}"
 largest chats-large-text light chats "${chats[@]}"
+# At large text the line above the tabs steps aside while a list is scrolled.
+largest chats-scrolling-large-text light chats-scrolling "${chats[@]}" -genosTestPress chats-scrolling
 # Picture emoji in the short lines: the list, the peek, the inbox and the search.
 lines=(-genosTestCodes 1)
 check lines-chats-light light chats "${chats[@]}" "${lines[@]}"
@@ -489,13 +510,15 @@ check chat-group-dark dark chat "${group_chat[@]}"
 check chat-group-japanese light chat "${group_chat[@]}" "${japanese[@]}"
 largest chat-group-large-text light chat "${group_chat[@]}"
 check chat-offline-light light chat "${chat[@]}" -genosTestOffline 1
-# Who somebody is, and who a group such as "@design" stands for.
-person=(-genosTestSession 1 -genosTestPath "/person/Ben%20Okafor")
+# Who somebody is, and who a group such as "@design" stands for. With calls on: "Message" and
+# "Call" stand side by side. "Call" opens the window before a call.
+person=(-genosTestSession 1 -genosTestHuddle live -genosTestPath "/person/Ben%20Okafor")
 check person-light light person "${person[@]}"
 check person-dark dark person "${person[@]}"
-check person-japanese light person -genosTestSession 1 \
+check person-japanese light person -genosTestSession 1 -genosTestHuddle live \
     -genosTestPath "/person/%E9%AB%98%E6%A9%8B%20%E5%81%A5%E4%B8%80" "${japanese[@]}"
 largest person-large-text light person "${person[@]}"
+check person-call-light light person-call "${person[@]}" -genosTestPress person-call
 
 # One's own page, and what is changed from it.
 own=(-genosTestSession 1 -genosTestPath /person/test-user)
@@ -551,6 +574,12 @@ check find-results-japanese light search "${find[@]}" -genosTestPress search \
 largest find-results-large-text light search "${find_demo[@]}"
 check find-results-offline-light light search "${find_demo[@]}" -genosTestOffline 1
 check find-none-light light search "${find[@]}" -genosTestPress search -genosTestQuery giraffe
+# Nothing under one filter: which one, and the way to all of them.
+none_in=(-genosTestSession 1 -genosTestPath "/search?scope=tasks" -genosTestPress search
+    -genosTestQuery giraffe)
+check find-none-tasks-light light search "${none_in[@]}"
+check find-none-tasks-japanese dark search "${none_in[@]}" "${japanese[@]}"
+largest find-none-tasks-large-text light search "${none_in[@]}"
 check find-id-light light search "${find[@]}" -genosTestPress search -genosTestQuery KSK-214
 # Search in every chat, then in this one, and the chat and a thread opened at what was found.
 search_chats=(-genosTestSession 1 -genosTestPath "/search?scope=chats" -genosTestPress search)
@@ -598,6 +627,13 @@ check message-menu-light light message-menu "${chat[@]}" -genosTestPress message
 check message-menu-dark dark message-menu "${chat[@]}" -genosTestPress message-menu
 check message-menu-japanese light message-menu "${chat[@]}" -genosTestPress message-menu \
     "${japanese[@]}"
+# What is behind "Keep for later…" (of a flagged message) and "More…", in the same card.
+keep=("${chat[@]}" -genosTestPress message-menu-keep)
+check message-keep-light light message-menu-keep "${keep[@]}"
+check message-keep-dark dark message-menu-keep "${keep[@]}"
+check message-keep-japanese light message-menu-keep "${keep[@]}" "${japanese[@]}"
+largest message-keep-large-text light message-menu-keep "${keep[@]}"
+check message-more-light light message-menu-more "${chat[@]}" -genosTestPress message-menu-more
 # One that is flagged, with a reminder.
 check flagged-menu-light light flagged-menu "${chat[@]}" -genosTestPress flagged-menu
 check flagged-menu-dark dark flagged-menu "${chat[@]}" -genosTestPress flagged-menu
@@ -856,6 +892,21 @@ swiped=("${inbox[@]}" -genosTestPress inbox-swipe)
 check inbox-swipe-light light inbox-swipe "${swiped[@]}"
 check inbox-swipe-dark dark inbox-swipe "${swiped[@]}"
 check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
+# A row that is read already: "Unread" stands where "Done" does on a new one.
+read_swiped=("${inbox[@]}" "${rows[@]}" -genosTestPress inbox-swipe-read)
+check inbox-swipe-read-light light inbox-swipe-read "${read_swiped[@]}"
+check inbox-swipe-read-japanese dark inbox-swipe-read "${read_swiped[@]}" "${japanese[@]}"
+# The activities by kind: the menu, one kind with a row, and one with none.
+check inbox-kinds-light light inbox-kinds "${inbox[@]}" -genosTestPress inbox-kinds
+check inbox-kinds-japanese dark inbox-kinds "${inbox[@]}" -genosTestPress inbox-kinds \
+    "${japanese[@]}"
+mentions=("${inbox[@]}" -genosTestPress inbox-kind-mention)
+check inbox-kind-light light inbox-kind-mention "${mentions[@]}"
+check inbox-kind-dark dark inbox-kind-mention "${mentions[@]}"
+check inbox-kind-japanese light inbox-kind-mention "${mentions[@]}" "${japanese[@]}"
+largest inbox-kind-large-text light inbox-kind-mention "${mentions[@]}"
+check inbox-kind-none-light light inbox-kind-reaction "${inbox[@]}" "${rows[@]}" \
+    -genosTestPress inbox-kind-reaction
 # What the person's AI apps do: the other view of the Inbox.
 agents=(-genosTestSession 1 -genosTestPath "/inbox?view=agents")
 # With an AI app connected, the Inbox opens on it by itself.
@@ -990,8 +1041,8 @@ check todo-repeat-new-light light todo-repeat -genosTestSession 1 -genosTestPart
 # A task that repeats (MIP-4108): the button on its due date, its rows, the mark in the list, and
 # the sheet. `-genosTestRepeat` is on, paused or new; without it, the server does not offer it.
 unrepeated=(-genosTestSession 1 -genosTestPath /task/test-task-214 -genosTestRepeat new)
-check task-repeat-button-light light task "${unrepeated[@]}"
-largest task-repeat-button-large-text light task "${unrepeated[@]}"
+check task-repeat-button-light light task-more "${unrepeated[@]}" -genosTestPress task-more
+largest task-repeat-button-large-text light task-more "${unrepeated[@]}" -genosTestPress task-more
 repeating=(-genosTestSession 1 -genosTestPath /task/test-task-214 -genosTestRepeat on)
 check task-repeating-light light task "${repeating[@]}"
 check task-repeating-dark dark task "${repeating[@]}"
@@ -1078,6 +1129,8 @@ largest edit-group-large-text light edit-group "${edits[@]}"
 deletes=(-genosTestSession 1 -genosTestPath "/delete-group?chat=test-chat-own")
 check delete-group-light light delete-group "${deletes[@]}"
 check delete-group-hard-dark dark delete-group-hard "${deletes[@]}" -genosTestPress delete-group-hard
+largest delete-group-hard-large-text light delete-group-hard "${deletes[@]}" \
+    -genosTestPress delete-group-hard
 check delete-group-japanese light delete-group "${deletes[@]}" "${japanese[@]}"
 largest delete-group-large-text light delete-group "${deletes[@]}"
 adds=(-genosTestSession 1 -genosTestPath "/add-people?chat=test-chat-people")
@@ -1108,6 +1161,7 @@ check task-dark dark task "${task[@]}"
 check task-japanese light task "${task[@]}" "${japanese[@]}"
 largest task-large-text light task "${task[@]}"
 check task-end-light light task-end "${task[@]}" -genosTestPress task-end
+largest task-end-large-text light task-end "${task[@]}" -genosTestPress task-end
 # What is left out until it is asked for: finished tasks under it, and older comments.
 children=("${task[@]}" -genosTestPress task-children)
 check task-children-light light task-children "${children[@]}"
@@ -1136,6 +1190,29 @@ for one in own:2 theirs:1; do
     check "task-comment-${one%:*}-japanese" light task-comment-menu "${comment[@]}" "${japanese[@]}"
     largest "task-comment-${one%:*}-large-text" light task-comment-menu "${comment[@]}"
 done
+# Asking an AI app from a comment: the state lines, what holding one offers, and the "@" list.
+asks=("${task[@]}" -genosTestTask asks -genosTestPress task-comments)
+check task-asks-light light task-comments "${asks[@]}"
+check task-asks-dark dark task-comments "${asks[@]}"
+check task-asks-japanese light task-comments "${asks[@]}" "${japanese[@]}"
+largest task-asks-large-text light task-comments "${asks[@]}"
+for one in done:1 seen:2 waiting:3; do
+    ask=(-genosTestSession 1 -genosTestPath "/task/test-task-214?commentId=${one#*:}"
+        -genosTestTask asks -genosTestPress task-comment-menu)
+    check "task-ask-menu-${one%:*}-light" light task-comment-menu "${ask[@]}"
+done
+check task-ask-at-light light write "${task[@]}" -genosTestTask asks -genosTestPress write
+check task-ask-at-dark dark write "${task[@]}" -genosTestTask asks -genosTestPress write
+check task-ask-at-japanese light write "${task[@]}" -genosTestTask asks -genosTestPress write \
+    "${japanese[@]}"
+largest task-ask-at-large-text light write "${task[@]}" -genosTestTask asks -genosTestPress write
+# The same from a chat: the state lines and the result, what a tap on one offers (MIP-4345).
+chat_asks=("${chat[@]}" -genosTestChatAsks 1)
+check chat-asks-light light chat "${chat_asks[@]}"
+check chat-asks-dark dark chat "${chat_asks[@]}"
+check chat-asks-japanese light chat "${chat_asks[@]}" "${japanese[@]}"
+largest chat-asks-large-text light chat "${chat_asks[@]}"
+check chat-ask-menu-light light chat-ask-menu "${chat_asks[@]}" -genosTestPress chat-ask-menu
 check task-title-light light task-title "${task[@]}" -genosTestPress task-title
 check task-title-japanese light task-title "${task[@]}" "${japanese[@]}" -genosTestPress task-title
 largest task-title-large-text light task-title "${task[@]}" -genosTestPress task-title
@@ -1146,6 +1223,15 @@ check task-add-light light task-add "${task[@]}" -genosTestPress task-add
 check task-collaborators-light light task-collaborators "${task[@]}" \
     -genosTestPress task-collaborators
 check task-more-light light task-more "${task[@]}" -genosTestPress task-more
+check task-more-dark dark task-more "${task[@]}" -genosTestPress task-more
+check task-more-japanese light task-more "${task[@]}" "${japanese[@]}" -genosTestPress task-more
+largest task-more-large-text light task-more "${task[@]}" -genosTestPress task-more
+# An AI app's open question, on the task itself.
+question=("${task[@]}" -genosTestTask question)
+check task-question-light light task "${question[@]}"
+check task-question-dark dark task "${question[@]}"
+check task-question-japanese light task "${question[@]}" "${japanese[@]}"
+largest task-question-large-text light task "${question[@]}"
 check task-attached-light light task-comments "${task[@]}" -genosTestPress task-comments
 check task-delete-light light task-delete "${task[@]}" -genosTestPress task-delete
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status
@@ -1155,6 +1241,22 @@ for one in priority effort assignee; do
     check "task-$one-dark" dark "task-$one" "${task[@]}" -genosTestPress "task-$one"
 done
 check task-status-dark dark task-status "${task[@]}" -genosTestPress task-status
+check task-assignee-japanese light task-assignee "${task[@]}" "${japanese[@]}" \
+    -genosTestPress task-assignee
+largest task-assignee-large-text light task-assignee "${task[@]}" -genosTestPress task-assignee
+# A milestone: one assignee, and Collaborators as on a task. Then the sheet of each.
+opened=(-genosTestSession 1 -genosTestPath /task/test-task-180)
+check milestone-page-light light task "${opened[@]}"
+check milestone-page-dark dark task "${opened[@]}"
+check milestone-page-japanese light task "${opened[@]}" "${japanese[@]}"
+largest milestone-page-large-text light task "${opened[@]}"
+for sheet in assignee collaborators; do
+    on_sheet=("${opened[@]}" -genosTestPress "task-$sheet")
+    check "milestone-$sheet-light" light "task-$sheet" "${on_sheet[@]}"
+    check "milestone-$sheet-dark" dark "task-$sheet" "${on_sheet[@]}"
+    check "milestone-$sheet-japanese" light "task-$sheet" "${on_sheet[@]}" "${japanese[@]}"
+    largest "milestone-$sheet-large-text" light "task-$sheet" "${on_sheet[@]}"
+done
 # An assignee who is not in the project: the mark on the task, and the question before adding.
 outsider=("${task[@]}" -genosTestOutsider 1)
 check task-outsider-light light task "${outsider[@]}"
@@ -1294,6 +1396,7 @@ more check ask-change-web-light light ask "${genos[@]}" -genosTestAsk change-web
 check ask-about-task-light light ask "${genos[@]}" -genosTestAsk about-task
 check ask-about-thread-japanese dark ask "${genos[@]}" -genosTestAsk about-thread "${japanese[@]}"
 largest ask-about-task-large-text light ask "${genos[@]}" -genosTestAsk about-task
+check ask-about-task-japanese light ask "${genos[@]}" -genosTestAsk about-task "${japanese[@]}"
 more check ask-about-message-light light ask "${genos[@]}" -genosTestAsk about-message
 check ask-name-light light ask "${genos[@]}" -genosTestAsk name
 more check ask-skill-dark dark ask "${genos[@]}" -genosTestAsk skill
@@ -1309,10 +1412,14 @@ more largest ask-earlier-large-text light ask-earlier "${earlier[@]}"
 more check ask-earlier-none-light light ask-earlier "${earlier[@]}" -genosTestAsk earlier-none
 account=(-genosTestSession 1 -genosTestPath /account -genosTestHuddle live)
 check account-light light account "${account[@]}"
+# A menu in a sheet of part of the height: the sheet stays behind it.
+check account-presence-menu-light light presence "${account[@]}" -genosTestPress presence
 check account-dark dark account "${account[@]}"
 check account-japanese light account "${account[@]}" "${japanese[@]}"
 largest account-large-text light account "${account[@]}"
 more check account-end-light light account-end "${account[@]}" -genosTestPress account-end
+# "AI apps" with none connected. The others above name two.
+more check account-no-ai-apps-light light account -genosTestSession 1 -genosTestPath /account -genosTestAiApps none
 # The sound of notifications, and one chosen with the tick moved to it.
 sound=(-genosTestSession 1 -genosTestPath /notification-sound)
 check sound-light light notification-sound "${sound[@]}"
@@ -1376,6 +1483,13 @@ more check safety-person-japanese light safety-person "${safety[@]}" "${kenichi[
     -genosTestPress safety-person
 more largest safety-person-large-text light safety-person "${safety[@]}" "${ben[@]}" \
     -genosTestPress safety-person
+# The same two at the top of the page, behind "…".
+check person-menu-light light person-menu "${safety[@]}" "${ben[@]}" -genosTestPress person-menu
+more check person-menu-dark dark person-menu "${safety[@]}" "${ben[@]}" -genosTestPress person-menu
+more check person-menu-japanese light person-menu "${safety[@]}" "${kenichi[@]}" \
+    -genosTestPress person-menu
+more largest person-menu-large-text light person-menu "${safety[@]}" "${ben[@]}" \
+    -genosTestPress person-menu
 check safety-person-blocked-light light safety-person "${folded[@]}" "${ben[@]}" \
     -genosTestPress safety-person
 check safety-block-light light safety-block "${safety[@]}" "${ben[@]}" -genosTestPress safety-block
@@ -1630,12 +1744,16 @@ duo_take() {
     [ -z "${size:-}" ] || xcrun simctl ui "$device" content_size large || true
 }
 duo_pictures() {
-    local duo
+    local duo duo_runtime
     if ! xcrun simctl list devicetypes | grep -q '^iPhone Duo ('; then
         echo "NOTE duo: this Xcode has no iPhone Duo."
         return 0
     fi
-    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$runtime")" || {
+    duo_runtime="$(runtime_for 'iPhone Duo' 2>/dev/null)" || {
+        echo "NOTE duo: no iOS runtime here takes the iPhone Duo."
+        return 0
+    }
+    duo="$(xcrun simctl create genos-duo 'iPhone Duo' "$duo_runtime")" || {
         echo "NOTE duo: the simulator of the iPhone Duo was not made."
         return 0
     }
@@ -1648,6 +1766,7 @@ duo_pictures() {
     fi
     xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences \
         DidShowContinuousPathIntroduction -bool true || true
+    display=1 # the cover screen; 3 is the inner one
     duo_take duo-sign-in-light light sign-in
     duo_take duo-chats-light light chats "${chats[@]}"
     duo_take duo-chat-keyboard-light light chat "${chat[@]}" -genosTestPress write

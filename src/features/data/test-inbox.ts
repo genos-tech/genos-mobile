@@ -25,6 +25,7 @@ const TEXTS = {
     en: {
         question: "Which paper width should the ticket printer use?",
         task: "Order printer paper",
+        why: "80 mm: it fits the printer at the till",
         note: "Demo script",
         mention: ["Ben Okafor", "Can you check the wording before the demo?"],
         comment: "The Lindholm team asked for Danish too.",
@@ -40,13 +41,20 @@ const TEXTS = {
         ],
         stale: ["Draft the returns policy", "No change for 146 days"],
         under: ["Choose the launch music", "Open, inside “Launch week”, which is closed"],
-        pair: ["Order printer paper", "Reads like KSK-204"],
+        pair: ["Order printer paper", "Reads like KSK-204 Order paper for the printer"],
+        dates: [
+            "These dates cannot both be true. Which one moves?",
+            "Print the new menu",
+            "Due 3 Mar, but it waits for KSK-190 Agree the prices, due 10 Mar",
+            "Agree the prices",
+        ],
         reply: "The blue one, please.",
         other: "Lindholm Print",
     },
     ja: {
         question: "チケットプリンターの用紙幅はどちらにしますか？",
         task: "用紙の発注",
+        why: "80 mm：レジのプリンターに合うためです",
         note: "デモの台本",
         mention: ["高橋 健一", "デモの前に文面を確認してもらえますか？"],
         comment: "リンドホルムの担当者から、デンマーク語も希望とのことです。",
@@ -62,7 +70,13 @@ const TEXTS = {
         ],
         stale: ["返品ポリシーの下書き", "146日間変更がありません"],
         under: ["ローンチ当日の音楽を選ぶ", "Open。完了した「ローンチ週間」の下にあります"],
-        pair: ["用紙の発注", "KSK-204と内容が似ています"],
+        pair: ["用紙の発注", "KSK-204 印刷用紙の注文と内容が似ています"],
+        dates: [
+            "日付が矛盾しています。どちらを動かしますか？",
+            "新しいメニューを印刷する",
+            "締切は3月3日ですが、待っている KSK-190 価格を決める の締切は3月10日です",
+            "価格を決める",
+        ],
         reply: "青いほうでお願いします。",
         other: "リンドホルム印刷",
     },
@@ -135,7 +149,30 @@ export async function fillWithTestInbox(
     const now = Date.now();
     // A question that is answered in own words, for the picture with the keyboard open.
     const words = Settings.get("genosTestInbox") === "words";
+    // For the picture of a task that an AI app has asked about.
+    const asked: Entry[] =
+        Settings.get("genosTestTask") === "question"
+            ? [
+                  {
+                      kind: "question",
+                      key: "test-inbox-task",
+                      at: now - 2 * MINUTE,
+                      taskId: "test-task-214",
+                      commentId: 1,
+                      displayId: "KSK-214",
+                      title: t.task,
+                      text: t.question,
+                      options: ["80 mm", "58 mm"],
+                      recommendation: t.why,
+                      recommendedOption: "80 mm",
+                      due: null,
+                      askedBy: { userId, name: "Mika Lund" },
+                      app: "Claude",
+                  },
+              ]
+            : [];
     const entries: Entry[] = [
+        ...asked,
         {
             kind: "question",
             key: "test-inbox-1",
@@ -146,7 +183,8 @@ export async function fillWithTestInbox(
             title: t.task,
             text: t.question,
             options: words ? [] : ["80 mm", "58 mm"],
-            recommendation: words ? "" : "80 mm",
+            recommendation: words ? "" : t.why,
+            recommendedOption: words ? null : "80 mm",
             due: dateOf(now + 3 * DAY),
             askedBy: { userId, name: "Mika Lund" },
             app: "Claude",
@@ -168,18 +206,22 @@ export async function fillWithTestInbox(
                 taskClosed: true,
                 closedByPrMerge: true,
                 displayId: "KSK-204",
+                taskTitle: t.task,
                 taskId: 204,
                 firstLineContent: t.task,
             },
         }),
         feed(3, t.mention[0]!, t.mention[1]!, { at: now - 20 * MINUTE }),
+        // Read already: held or swiped, it offers "Unread".
         feed(4, "Daniel Reyes", t.comment, {
             at: now - 61 * MINUTE,
+            read: true,
             type: FeedType.reply,
             surface: Surface.task,
             message: null,
             meta: {
                 displayId: "KSK-207",
+                taskTitle: t.task,
                 taskId: 207,
                 isComment: true,
                 firstLineContent: t.comment,
@@ -238,6 +280,33 @@ export async function fillWithTestInbox(
                                           code: "under_finished",
                                           to: "Closed",
                                           owner: "Ben Okafor",
+                                      }),
+                                  ],
+                              },
+                              {
+                                  heading: t.dates[0]!,
+                                  emoji: "📅",
+                                  items: [
+                                      tidyLine(183, "KSK-183", [t.dates[1]!, t.dates[2]!], {
+                                          code: "due_before_blocker",
+                                          moves: [
+                                              {
+                                                  who: "task",
+                                                  task_id: 183,
+                                                  display_id: "KSK-183",
+                                                  title: t.dates[1],
+                                                  field: "due_date",
+                                                  to: dateOf(now + 20 * DAY),
+                                              },
+                                              {
+                                                  who: "other",
+                                                  task_id: 190,
+                                                  display_id: "KSK-190",
+                                                  title: t.dates[3],
+                                                  field: "due_date",
+                                                  to: dateOf(now + 10 * DAY),
+                                              },
+                                          ],
                                       }),
                                   ],
                               },

@@ -5,7 +5,6 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Comes } from "@/components/moves";
 import { Press } from "@/components/press";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openPeek } from "@/features/peek/peek";
 import { StatusIcon } from "@/features/tasks/status";
 import { useMessages } from "@/i18n";
@@ -18,7 +17,6 @@ export function SimilarTaskLine({ task }: { task: SimilarTask }) {
     const t = useMessages();
     const router = useRouter();
     const scale = useIconScale();
-    const spokenOf = useSpokenEmoji();
     const open = () =>
         openPeek(router, {
             peek: { kind: "task", id: task.id },
@@ -39,7 +37,7 @@ export function SimilarTaskLine({ task }: { task: SimilarTask }) {
         <Comes how="fade" on>
             <Press
                 accessibilityRole="button"
-                accessibilityLabel={spokenOf(label.filter(Boolean).join(". "))}
+                accessibilityLabel={label.filter(Boolean).join(". ")}
                 onPress={open}
                 style={{
                     flexDirection: "row",
@@ -54,12 +52,13 @@ export function SimilarTaskLine({ task }: { task: SimilarTask }) {
                     <ThemedText variant="caption" style={{ color: colors.textSecondary }}>
                         {t.capture.looksLike}
                     </ThemedText>
-                    <EmojiText
+                    <ThemedText
                         variant="footnote"
                         numberOfLines={2}
                         style={{ fontWeight: "500", color: colors.text }}
-                        text={task.title}
-                    />
+                    >
+                        {task.title}
+                    </ThemedText>
                 </View>
                 <LineSymbol name="chevron.forward" tintColor={colors.textTertiary} size={12} />
             </Press>

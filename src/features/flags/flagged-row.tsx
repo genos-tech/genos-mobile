@@ -110,7 +110,7 @@ export const FlaggedRow = memo(function FlaggedRow({
                   key: "remind",
                   title: t.swipe.remind,
                   icon: "bell",
-                  color: "warn",
+                  color: "accentText",
                   run: () => onRemind(id),
               },
           ];
@@ -253,7 +253,7 @@ export const FlaggedRow = memo(function FlaggedRow({
                         }}
                     >
                         <ChangingSymbol
-                            name={done ? icons.doneFilled : icons.done}
+                            name={done ? icons.doneFilled : "circle"}
                             tintColor={done ? colors.ok : colors.textTertiary}
                             size={CHECK}
                         />

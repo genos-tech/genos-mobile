@@ -11,6 +11,7 @@ import { ThemedText } from "@/components/themed-text";
 import { type Data, useDataState } from "@/features/data/data";
 import { useMessages } from "@/i18n";
 import { colors, icons, MIN_TOUCH, radius, spacing } from "@/theme";
+import { AI_APP_ID } from "@shared/ai-asks";
 import { chatName } from "@shared/chat-row";
 import { ChatKind } from "@shared/chats";
 import { format } from "@shared/format";
@@ -123,14 +124,24 @@ export function Choices({
     const t = useMessages();
     const words = t.chat.choices;
     const { height } = useWindowDimensions();
+    // A list that has more ends in the middle of a row, so that one sees it goes on.
+    const [row, setRow] = useState(0);
+    const limit = height * 0.25;
+    const whole = row ? Math.floor((limit - spacing.xs) / row - 0.5) : 0;
+    const cut = whole > 0 ? spacing.xs + (whole + 0.5) * row : limit;
 
     const shown = (choice: Choice) => {
         if (choice.kind === "person") {
             const { name } = choice.person;
+            const ai = choice.person.userId === AI_APP_ID;
             return {
                 key: `person:${choice.person.userId}`,
                 title: name,
-                detail: choice.outside ? words.outside : "",
+                detail: ai
+                    ? (choice.person.detail ?? t.tasks.aiAsk.hint)
+                    : choice.outside
+                      ? words.outside
+                      : "",
                 label: format(t.chat.mention, { name }),
             };
         }
@@ -155,7 +166,7 @@ export function Choices({
     return (
         <View
             style={{
-                maxHeight: height * 0.25,
+                maxHeight: cut,
                 overflow: "hidden",
                 borderRadius: radius.group,
                 borderCurve: "continuous",
@@ -169,12 +180,15 @@ export function Choices({
                 keyboardShouldPersistTaps="always"
                 contentContainerStyle={{ paddingVertical: spacing.xs }}
             >
-                {choices.map((choice) => {
+                {choices.map((choice, at) => {
                     const { key, title, detail, label } = shown(choice);
                     return (
                         <Pressable
                             key={key}
                             accessibilityRole="button"
+                            onLayout={
+                                at ? undefined : (event) => setRow(event.nativeEvent.layout.height)
+                            }
                             accessibilityLabel={label}
                             accessibilityHint={detail || undefined}
                             onPress={() => onPick(choice)}
@@ -188,7 +202,7 @@ export function Choices({
                                 backgroundColor: pressed ? colors.fill : undefined,
                             })}
                         >
-                            {choice.kind === "person" ? (
+                            {choice.kind === "person" && choice.person.userId !== AI_APP_ID ? (
                                 <Avatar
                                     name={choice.person.name}
                                     size={28}
@@ -197,7 +211,11 @@ export function Choices({
                             ) : (
                                 <View style={{ width: 28, alignItems: "center" }}>
                                     <SymbolView
-                                        name={SYMBOLS[choice.kind]}
+                                        name={
+                                            choice.kind === "person"
+                                                ? "sparkles"
+                                                : SYMBOLS[choice.kind]
+                                        }
                                         tintColor={colors.accentText}
                                         size={20}
                                     />

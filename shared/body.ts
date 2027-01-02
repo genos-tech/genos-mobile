@@ -2,6 +2,7 @@
  * Reads a message body: the web editor's block format. It comes from other people and from older
  * versions, so anything can be missing or unknown, and nothing here throws.
  */
+import { AI_APP_ID } from "./ai-asks";
 import type { Target } from "./inbox-row";
 import type { AppLink, NoteKind } from "./links";
 import type { Message } from "./messages";
@@ -113,9 +114,19 @@ export interface Preview {
     images: number;
     /** The first lines that have something on them. */
     lines: string[];
+    /** More has words than the lines hold. */
+    more?: boolean;
 }
 
-export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
+const LISTED = new Set(["bulletListItem", "numberedListItem", "checkListItem"]);
+
+/** `listed`: a row of a list keeps a mark before it, so that it reads as one. */
+export function previewOf(
+    body: unknown,
+    words: RefWords,
+    max = 2,
+    { listed = false } = {}
+): Preview {
     const preview: Preview = { media: null, images: 0, lines: [] };
     const walk = (blocks: unknown, depth = 0) => {
         if (!Array.isArray(blocks) || depth > DEEPEST) return;
@@ -132,7 +143,12 @@ export function previewOf(body: unknown, words: RefWords, max = 2): Preview {
                     .split("\n")
                     .map((line) => line.trim())
                     .filter(Boolean);
-                preview.lines.push(...lines.slice(0, max - preview.lines.length));
+                if (listed && lines[0] && LISTED.has(String(block.type))) {
+                    lines[0] = `• ${lines[0]}`;
+                }
+                const room = max - preview.lines.length;
+                if (lines.length > room) preview.more = true;
+                preview.lines.push(...lines.slice(0, room));
             }
             walk(block.children, depth + 1);
         }
@@ -243,7 +259,8 @@ function reference(type: unknown, props: Record<string, unknown>): AppLink | und
         const id = linkId(props.projectId);
         return id ? { screen: "project", id } : undefined;
     }
-    if (type === "mention") {
+    // "AI app" is no person: there is no page to open.
+    if (type === "mention" && props.userId !== AI_APP_ID) {
         const id = linkId(props.userId);
         return id ? { screen: "person", id, name: text(props.userName) } : undefined;
     }

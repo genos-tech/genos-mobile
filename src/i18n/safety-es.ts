@@ -13,6 +13,8 @@ export const safetyEs: Strings<typeof safetyEn> = {
         sending: "Enviando…",
         sendLabel: "Enviar denuncia",
         reason: "Motivo",
+        /** Over the reasons. */
+        question: "¿Qué ocurre?",
         reasons: {
             harassment: "Acoso o intimidación",
             hate: "Odio o amenazas",
@@ -127,6 +129,8 @@ export const safetyEs: Strings<typeof safetyEn> = {
         link: "un enlace fraudulento conocido",
         file: "un archivo peligroso",
         word: "una palabra no permitida",
+        /** In place of "word" and the quoted word after it. */
+        wordNamed: "la palabra «{found}» no está permitida",
         cropped: "una foto recortada que no se puede procesar (guárdala primero como JPEG)",
         quoted: "«{found}»",
     },
