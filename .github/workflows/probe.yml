@@ -1,0 +1,74 @@
+name: probe
+on:
+    push:
+        branches: [probe/menu-in-sheet]
+permissions:
+    contents: read
+jobs:
+    ios27:
+        runs-on: xcode-27
+        timeout-minutes: 90
+        env:
+            EXPO_PUBLIC_SIMULATOR_CHECK: "1"
+            EXPO_PUBLIC_TEST_SESSION: "1"
+            APP_PUSH: "1"
+            EXPO_PUBLIC_STORE_PAGE: "https://apps.apple.com/app/id000000000"
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: sudo xcode-select -s /Applications/Xcode_27.2.app
+            - run: npm ci
+            - run: npm run prebuild:ios
+            - run: pod install
+              working-directory: ios
+            - run: |
+                  xcodebuild -quiet -workspace ios/GenosDev.xcworkspace -scheme GenosDev \
+                      -configuration Release -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' \
+                      -derivedDataPath "$RUNNER_TEMP/build" \
+                      CODE_SIGN_IDENTITY=- ARCHS=arm64 build
+                  cd "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator"
+                  tar -czf "$RUNNER_TEMP/app.tgz" GenosDev.app
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: app
+                  path: ${{ runner.temp }}/app.tgz
+                  retention-days: 1
+            - run: probe/run.sh "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app" "$RUNNER_TEMP/out" 27
+            # Share 900 of 900 takes next to no pictures but the Duo's.
+            - run: scripts/simulator-check.sh "$RUNNER_TEMP/build/Build/Products/Release-iphonesimulator/GenosDev.app" "$RUNNER_TEMP/out/duo" 900 900
+              if: always()
+              timeout-minutes: 25
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: always()
+              with:
+                  name: probe-27
+                  path: ${{ runner.temp }}/out
+                  retention-days: 3
+    ios26:
+        needs: ios27
+        if: "!cancelled()"
+        runs-on: macos-26
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: app
+                  path: ${{ runner.temp }}
+            - run: |
+                  tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
+                  probe/run.sh "$RUNNER_TEMP/GenosDev.app" "$RUNNER_TEMP/out" 26
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              if: always()
+              with:
+                  name: probe-26
+                  path: ${{ runner.temp }}/out
+                  retention-days: 3

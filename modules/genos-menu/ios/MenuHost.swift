@@ -88,6 +88,8 @@ final class MenuButton: UIButton {
     /// Nil where the system's own choice is right: before iOS 27, and on a screen that is no sheet.
     private var preview: UITargetedPreview? {
         guard #available(iOS 27, *), window != nil, isInASheet else { return nil }
+        // PROBE: 9 is the app as it was.
+        if UserDefaults.standard.integer(forKey: "genosMenuFix") == 9 { return nil }
         source.frame = bounds.insetBy(
             dx: max(0, bounds.width - 28) / 2, dy: max(0, bounds.height - 22) / 2)
         let parameters = UIPreviewParameters()
