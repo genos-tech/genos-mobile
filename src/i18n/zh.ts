@@ -1729,7 +1729,6 @@ export const zh: Messages = {
         name: "姓名",
         jobTitle: "职位",
         about: "简介",
-        aboutHint: "支持**加粗**、_斜体_、链接和列表。",
         save: "保存",
         saving: "正在保存…",
         nameEmpty: "名称不能为空。",

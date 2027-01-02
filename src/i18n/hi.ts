@@ -1747,7 +1747,6 @@ export const hi: Messages = {
         name: "नाम",
         jobTitle: "पद",
         about: "परिचय",
-        aboutHint: "**बोल्ड**, _इटैलिक_, लिंक और सूचियाँ काम करती हैं।",
         save: "सहेजें",
         saving: "सहेजा जा रहा है…",
         nameEmpty: "नाम खाली नहीं हो सकता।",

@@ -1758,7 +1758,6 @@ export const fr: Messages = {
         name: "Nom",
         jobTitle: "Poste",
         about: "À propos",
-        aboutHint: "Le **gras**, l’_italique_, les liens et les listes sont pris en charge.",
         save: "Enregistrer",
         saving: "Sauvegarde…",
         nameEmpty: "Le nom ne peut pas être vide.",

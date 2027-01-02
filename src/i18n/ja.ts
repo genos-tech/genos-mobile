@@ -1727,7 +1727,6 @@ export const ja: Messages = {
         name: "名前",
         jobTitle: "役職",
         about: "自己紹介",
-        aboutHint: "**太字**、_斜体_、リンク、リストが使えます。",
         save: "保存",
         saving: "保存中…",
         nameEmpty: "名前を空にすることはできません。",

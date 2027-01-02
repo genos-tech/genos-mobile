@@ -1755,7 +1755,6 @@ export const es: Messages = {
         name: "Nombre",
         jobTitle: "Cargo",
         about: "Acerca de",
-        aboutHint: "Puedes usar **negrita**, _cursiva_, enlaces y listas.",
         save: "Guardar",
         saving: "Guardando…",
         nameEmpty: "El nombre no puede estar vacío.",

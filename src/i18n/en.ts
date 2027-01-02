@@ -1733,7 +1733,6 @@ export const en = {
         name: "Name",
         jobTitle: "Job title",
         about: "About",
-        aboutHint: "**Bold**, _italic_, links and lists work.",
         save: "Save",
         saving: "Saving…",
         nameEmpty: "Name cannot be empty.",
