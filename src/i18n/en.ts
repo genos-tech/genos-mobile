@@ -494,7 +494,6 @@ export const en = {
     },
     gif: {
         title: "GIF",
-        add: "Add GIF",
         search: "Search GIFs",
         clear: "Clear",
         none: "No GIFs found",

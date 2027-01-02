@@ -486,7 +486,6 @@ export const es: Messages = {
     },
     gif: {
         title: "GIF",
-        add: "Añadir GIF",
         search: "Buscar GIF",
         clear: "Borrar",
         none: "No se encontraron GIF",

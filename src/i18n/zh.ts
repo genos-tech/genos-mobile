@@ -486,7 +486,6 @@ export const zh: Messages = {
     },
     gif: {
         title: "动图",
-        add: "添加动图",
         search: "搜索动图",
         clear: "清除",
         none: "未找到动图",

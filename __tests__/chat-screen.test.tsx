@@ -2194,7 +2194,7 @@ const gifBlock = {
 test("a GIF waits in the field until it is sent, as on the web", async () => {
     const { sent } = await setup([message(1)]);
     await show();
-    await fireEvent.press(screen.getByRole("button", { name: "Add GIF" }));
+    await chooseFrom("Add to your message", "GIF");
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(YES));
     await settle();
@@ -2206,11 +2206,11 @@ test("a GIF waits in the field until it is sent, as on the web", async () => {
     expect(screen.queryByLabelText("GIF Yes GIF")).toBeNull();
 });
 
-test("with text in the field the GIF button gives way, and + still has it", async () => {
+test("GIF is offered once, under +, and the words stay", async () => {
     await setup([message(1)]);
     await show();
-    await fireEvent.changeText(field(), "Well");
     expect(screen.queryByRole("button", { name: "Add GIF" })).toBeNull();
+    await fireEvent.changeText(field(), "Well");
     await chooseFrom("Add to your message", "GIF");
     expect(mockRouter.push).toHaveBeenCalledWith("/gif");
     await act(async () => answerGif(null));

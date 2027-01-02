@@ -14,7 +14,6 @@ import {
     Alert,
     Pressable,
     StyleSheet,
-    Text,
     TextInput,
     useWindowDimensions,
     View,
@@ -261,7 +260,6 @@ export function Composer({
     /** What the content filter said of the text that is still in the field. */
     const stopped = useFilterNotice(onCancel ? "saved" : "sent");
     const emojiName = useMessages().emoji.add;
-    const gifName = useMessages().gif.add;
     const focused = useRef(false);
     const [text, setText] = useState(draft);
     const [cursor, setCursor] = useState(draft.length);
@@ -754,17 +752,6 @@ export function Composer({
                                         />
                                     </Press>
                                 ) : null}
-                                {/* Gives its room to the text once there is some; "+" has it too. */}
-                                {chosen && !written ? (
-                                    <Press
-                                        accessibilityRole="button"
-                                        accessibilityLabel={gifName}
-                                        onPress={() => void addGif()}
-                                        style={touch}
-                                    >
-                                        <GifMark />
-                                    </Press>
-                                ) : null}
                                 <SendButton
                                     label={onCancel ? t.chat.save : t.chat.send}
                                     icon={onCancel ? "checkmark" : "arrow.up"}
@@ -824,30 +811,6 @@ const touch = {
     alignItems: "center",
     justifyContent: "center",
 } as const;
-
-/** The word in a frame: the system has no symbol for it. */
-function GifMark() {
-    return (
-        <View
-            style={{
-                paddingHorizontal: 3,
-                height: 19,
-                justifyContent: "center",
-                borderRadius: 5,
-                borderWidth: 1.5,
-                borderColor: colors.textSecondary,
-            }}
-        >
-            {/* A mark like the symbols beside it, so it keeps its size. */}
-            <Text
-                allowFontScaling={false}
-                style={{ fontSize: 11, fontWeight: "800", color: colors.textSecondary }}
-            >
-                GIF
-            </Text>
-        </View>
-    );
-}
 
 /** A box to tick above the reply: the chat then shows the reply too. */
 function AlsoInChat({ on, onPress }: { on: boolean; onPress: () => void }) {

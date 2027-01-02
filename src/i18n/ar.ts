@@ -486,7 +486,6 @@ export const ar: Messages = {
     },
     gif: {
         title: "صور GIF",
-        add: "إضافة GIF",
         search: "البحث عن صور GIF",
         clear: "مسح",
         none: "لم يتم العثور على صور GIF",

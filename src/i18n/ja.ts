@@ -478,7 +478,6 @@ export const ja: Messages = {
     },
     gif: {
         title: "GIF",
-        add: "GIFを追加",
         search: "GIFを検索",
         clear: "消去",
         none: "GIFは見つかりませんでした",

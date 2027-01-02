@@ -486,7 +486,6 @@ export const hi: Messages = {
     },
     gif: {
         title: "GIF",
-        add: "GIF जोड़ें",
         search: "GIF खोजें",
         clear: "साफ़ करें",
         none: "कोई GIF नहीं मिला",
