@@ -1300,12 +1300,12 @@
           "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
         },
         "card": {
-          "title": "Aoi mentioned you",
+          "title": "Aoi assigned you a task",
           "text": "Website\nWrite the text",
           "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
         },
         "phone": {
-          "title": "Aoi mentioned you",
+          "title": "Aoi assigned you a task",
           "place": "Website",
           "text": "Write the text",
           "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
@@ -1323,6 +1323,52 @@
     {
       "id": "new_task.own_app",
       "what": "Your own AI app makes a new task for you",
+      "shows": "nowhere",
+      "why": "Your own AI app did it. \"What my AI apps do\" has a switch for it.",
+      "email": null,
+      "silenced_by": []
+    },
+    {
+      "id": "new_milestone.person",
+      "what": "Somebody makes a new milestone for you",
+      "shows": "everywhere",
+      "switch": "mention_chat",
+      "on_at_first": true,
+      "email": "mention_chat",
+      "silenced_by": [
+        "chat",
+        "task"
+      ],
+      "words": {
+        "message": {
+          "title": "Mentioned you in Project • Website",
+          "text": "Launch",
+          "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
+        },
+        "card": {
+          "title": "Aoi assigned you a task",
+          "text": "Website\nLaunch",
+          "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
+        },
+        "phone": {
+          "title": "Aoi assigned you a task",
+          "place": "Website",
+          "text": "Launch",
+          "opens": "/workspace/chat/pm/00000000-0000-4000-8000-000000000024"
+        }
+      }
+    },
+    {
+      "id": "new_milestone.self",
+      "what": "You make a new milestone for yourself",
+      "shows": "nowhere",
+      "why": "You did it yourself.",
+      "email": null,
+      "silenced_by": []
+    },
+    {
+      "id": "new_milestone.own_app",
+      "what": "Your own AI app makes a new milestone for you",
       "shows": "nowhere",
       "why": "Your own AI app did it. \"What my AI apps do\" has a switch for it.",
       "email": null,
@@ -1407,6 +1453,34 @@
         },
         "phone": {
           "title": "Claude commented on WEB-7",
+          "text": "Fix the login page",
+          "opens": "/workspace/tasks/project/900201/task/900101"
+        }
+      }
+    },
+    {
+      "id": "ai_app_task_deleted.own_app",
+      "what": "What my AI apps do: an app deletes a task",
+      "shows": "everywhere",
+      "switch": "ai_app_task_deleted",
+      "on_at_first": true,
+      "email": null,
+      "silenced_by": [
+        "task"
+      ],
+      "words": {
+        "message": {
+          "title": "Claude deleted task WEB-7 Fix the login page",
+          "text": "Fix the login page",
+          "opens": "/workspace/tasks/project/900201/task/900101"
+        },
+        "card": {
+          "title": "Claude deleted task WEB-7",
+          "text": "Fix the login page",
+          "opens": "/workspace/tasks/project/900201/task/900101"
+        },
+        "phone": {
+          "title": "Claude deleted task WEB-7",
           "text": "Fix the login page",
           "opens": "/workspace/tasks/project/900201/task/900101"
         }
@@ -1536,17 +1610,17 @@
         "message": {
           "title": "Claude deleted milestone Launch",
           "text": "Launch",
-          "opens": "/workspace/chat"
+          "opens": "/workspace/inbox/activities"
         },
         "card": {
           "title": "Claude deleted milestone Launch",
           "text": "Launch",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         },
         "phone": {
           "title": "Claude deleted milestone Launch",
           "text": "Launch",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         }
       }
     },
@@ -1614,17 +1688,17 @@
         "message": {
           "title": "Claude deleted note Ideas for spring",
           "text": "Ideas for spring",
-          "opens": "/workspace/chat"
+          "opens": "/workspace/inbox/activities"
         },
         "card": {
           "title": "Claude deleted note Ideas for spring",
           "text": "Ideas for spring",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         },
         "phone": {
           "title": "Claude deleted note Ideas for spring",
           "text": "Ideas for spring",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         }
       }
     },
@@ -1743,15 +1817,15 @@
       "words": {
         "message": {
           "title": "Claude was refused many requests in a minute",
-          "opens": "/workspace/chat"
+          "opens": "/workspace/inbox/activities"
         },
         "card": {
           "title": "Claude was refused many requests in a minute",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         },
         "phone": {
           "title": "Claude was refused many requests in a minute",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         }
       }
     },
@@ -1767,17 +1841,17 @@
         "message": {
           "title": "Claude was connected to your account",
           "text": "Claude Code",
-          "opens": "/workspace/chat"
+          "opens": "/workspace/inbox/activities"
         },
         "card": {
           "title": "Claude was connected to your account",
           "text": "Claude Code",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         },
         "phone": {
           "title": "Claude was connected to your account",
           "text": "Claude Code",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         }
       }
     },
@@ -1808,6 +1882,32 @@
       }
     },
     {
+      "id": "ai_app_plan_many_at_once.own_app",
+      "what": "What my AI apps do: an app makes a new milestone with 10 or more things in it",
+      "shows": "everywhere",
+      "switch": "ai_app",
+      "on_at_first": true,
+      "email": null,
+      "silenced_by": [],
+      "words": {
+        "message": {
+          "title": "Claude created milestone Launch with 12 tasks",
+          "text": "Launch",
+          "opens": "/workspace/tasks/project/900201/milestone/900401"
+        },
+        "card": {
+          "title": "Claude created milestone Launch",
+          "text": "Launch",
+          "opens": "/workspace/tasks/project/900201/milestone/900401"
+        },
+        "phone": {
+          "title": "Claude created milestone Launch",
+          "text": "Launch",
+          "opens": "/workspace/tasks/project/900201/milestone/900401"
+        }
+      }
+    },
+    {
       "id": "api_key_leaked.genos",
       "what": "One of your API keys was found in a public place",
       "shows": "everywhere",
@@ -1819,17 +1919,17 @@
         "message": {
           "title": "GitHub found one of your API keys in a public place, so Genos revoked it. Create a new key if you still need one.",
           "text": "My script",
-          "opens": "/workspace/chat"
+          "opens": "/workspace/inbox/activities"
         },
         "card": {
           "title": "GitHub found one of your API keys in a public place, so Genos revoked it. Create a new key if you still need one.",
           "text": "My script",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         },
         "phone": {
           "title": "GitHub found one of your API keys in a public place, so Genos revoked it. Create a new key if you still need one.",
           "text": "My script",
-          "opens": "/workspace"
+          "opens": "/workspace/inbox/activities"
         }
       }
     },
@@ -1843,7 +1943,7 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Your AI answer is ready • Spotlight",
+          "title": "Your AI answer is ready • Genos",
           "text": "What is late?",
           "opens": "the answer"
         },
@@ -1867,7 +1967,7 @@
       "silenced_by": [],
       "words": {
         "message": {
-          "title": "Your AI answer didn't finish • Spotlight",
+          "title": "Your AI answer didn't finish • Genos",
           "text": "What is late?",
           "opens": "the answer"
         },
