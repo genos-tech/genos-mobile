@@ -561,6 +561,7 @@ export const hi: Messages = {
             },
         },
         thread: {
+            fromMessage: "इस मेसेज से",
             title: "जवाब",
             reply: "जवाब दें",
             replies: "{count, plural, one {# जवाब} other {# जवाब}}",

@@ -1,4 +1,7 @@
-/** The tasks and the note that belong to a thread, under the message it is about. */
+/**
+ * The tasks and the note that belong to a message, under it and its replies. A heading says where
+ * they are from; a task's name comes first and its number after it.
+ */
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { View } from "react-native";
@@ -20,19 +23,30 @@ export function ThreadLinkRows({ tasks, note }: { tasks: ThreadTask[]; note: Thr
     const untitled = t.chat.thread.untitled;
     return (
         <View style={{ paddingVertical: spacing.sm }}>
+            <ThemedText
+                accessibilityRole="header"
+                variant="footnote"
+                style={{
+                    fontWeight: "600",
+                    paddingHorizontal: spacing.md,
+                    paddingBottom: spacing.xs,
+                }}
+            >
+                {t.chat.thread.fromMessage}
+            </ThemedText>
             {tasks.map((task, index) => (
                 <LinkRow
                     key={task.id}
                     first={index === 0}
                     last={!note && index === tasks.length - 1}
                     icon={<StatusIcon status={task.status} size={ICON * scale} />}
-                    label={`${t.chat.thread.openTask}: ${task.displayId} ${task.title || untitled}, ${statusWord(task.status, t)}`}
+                    label={`${t.chat.thread.openTask}: ${task.title || untitled}, ${task.displayId}, ${statusWord(task.status, t)}`}
                     onPress={() => openScreen({ screen: "task", id: task.id })}
                 >
-                    <ThemedText variant="secondary" style={{ fontVariant: ["tabular-nums"] }}>
+                    {`${task.title || untitled}  `}
+                    <ThemedText variant="footnote" style={{ fontVariant: ["tabular-nums"] }}>
                         {task.displayId}
                     </ThemedText>
-                    {`  ${task.title || untitled}`}
                 </LinkRow>
             ))}
             {note ? (

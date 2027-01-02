@@ -561,6 +561,7 @@ export const es: Messages = {
             },
         },
         thread: {
+            fromMessage: "De este mensaje",
             title: "Respuestas",
             reply: "Responder",
             replies: "{count, plural, one {# respuesta} other {# respuestas}}",

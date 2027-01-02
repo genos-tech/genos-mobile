@@ -561,6 +561,7 @@ export const zh: Messages = {
             },
         },
         thread: {
+            fromMessage: "来自这条消息",
             title: "回复",
             reply: "回复",
             replies: "{count, plural, one {# 条回复} other {# 条回复}}",

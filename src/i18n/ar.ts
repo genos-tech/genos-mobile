@@ -562,6 +562,7 @@ export const ar: Messages = {
             },
         },
         thread: {
+            fromMessage: "من هذه الرسالة",
             title: "الردود",
             reply: "رد",
             replies:

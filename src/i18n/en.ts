@@ -569,6 +569,8 @@ export const en = {
             failed: { title: "Couldn’t load this message", body: "Genos didn’t answer." },
         },
         thread: {
+            /** Above the tasks and the note that were made from it. */
+            fromMessage: "From this message",
             title: "Replies",
             reply: "Reply",
             replies: "{count, plural, one {# reply} other {# replies}}",

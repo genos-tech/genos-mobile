@@ -562,6 +562,7 @@ export const fr: Messages = {
             },
         },
         thread: {
+            fromMessage: "Tiré de ce message",
             title: "Réponses",
             reply: "Répondre",
             replies: "{count, plural, one {# réponse} other {# réponses}}",

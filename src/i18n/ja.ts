@@ -553,6 +553,7 @@ export const ja: Messages = {
             },
         },
         thread: {
+            fromMessage: "このメッセージから",
             title: "返信",
             reply: "返信する",
             replies: "{count}件の返信",
