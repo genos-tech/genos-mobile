@@ -327,7 +327,7 @@ test("what an AI app did is said as on the web, and opened", () => {
     expect(row(gone).target).toBeNull();
     // A deleted task keeps its row, so its notice still opens it (MIP-4324).
     const dropped = did({ app: "Claude", verb: "deleted", kind: "task", items: [task] });
-    expect(says(dropped)).toBe("Claude deleted task KSK-1 Order paper");
+    expect(says(dropped)).toBe("Claude deleted task Order paper");
     expect(row(dropped).target).toMatchObject({ app: { screen: "task", id: "1" } });
     expect(says(did({ verb: "revoked", kind: "app", action: "leaked_key" }))).toMatch(
         /^GitHub found/
