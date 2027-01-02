@@ -1,5 +1,13 @@
 import { SymbolView } from "expo-symbols";
-import { createContext, type RefObject, useCallback, useContext, useRef, useState } from "react";
+import {
+    createContext,
+    type RefObject,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import { type HostInstance, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,15 +23,24 @@ const BAR = 44;
 /** Where the title stands, for the screen to see whether it was scrolled away. */
 export const TitlePlace = createContext<RefObject<HostInstance | null> | null>(null);
 
+/** A jump sends one event, before the new place can be measured. */
+const SETTLE_MS = 100;
+
 /** Whether the title is under the top bar, which then says it instead. Looked at on each scroll. */
 export function useTitleGone() {
     const place = useRef<HostInstance>(null);
     const top = useSafeAreaInsets().top + BAR;
     const [gone, setGone] = useState(false);
+    const again = useRef<ReturnType<typeof setTimeout>>(undefined);
+    useEffect(() => () => clearTimeout(again.current), []);
     const look = useCallback(() => {
-        place.current?.measureInWindow((_x, y, _width, height) => {
-            if (height) setGone(y + height <= top);
-        });
+        const measure = () =>
+            place.current?.measureInWindow((_x, y, _width, height) => {
+                if (height) setGone(y + height <= top);
+            });
+        measure();
+        clearTimeout(again.current);
+        again.current = setTimeout(measure, SETTLE_MS);
     }, [top]);
     return { place, gone, look };
 }
