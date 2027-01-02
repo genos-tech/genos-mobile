@@ -390,6 +390,7 @@ export const zh: Messages = {
                 statusMilestone: "将里程碑 {name} 设为 {status}",
                 commented: "评论了 {name}",
                 deletedComment: "删除了 {name} 上的一条评论",
+                deletedTask: "删除了任务 {name}",
                 deletedNote: "删除了笔记 {name}",
                 deletedMilestone: "删除了里程碑 {name}",
                 deletedTodo: "删除了待办 {name}",

@@ -20,6 +20,7 @@ export interface AiAppWords {
     commented: string;
     commentedNote: string;
     deletedComment: string;
+    deletedTask: string;
     deletedNote: string;
     deletedMilestone: string;
     deletedTodo: string;
@@ -79,6 +80,8 @@ function sentence(meta: Row, words: AiAppWords): string {
             return fill(words.commentedNote);
         case "commented:comment":
             return fill(words.commented, { name: displayId || name });
+        case "deleted:task":
+            return fill(words.deletedTask);
         case "deleted:comment":
             return fill(words.deletedComment, { name: displayId || name });
         case "deleted:note":
@@ -139,8 +142,9 @@ export function aiAppPath(meta: Row): string | null {
             ? `/workspace/tasks/project/${item.projectId}/task/${item.taskId}`
             : null;
     switch (meta.kind) {
+        // A deleted task keeps its row, so it still opens (MIP-4324).
         case "task":
-            return deleted ? null : task;
+            return task;
         case "comment": {
             const comment = item.commentId ?? item.id;
             return task && !deleted && typeof comment === "number"

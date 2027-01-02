@@ -395,6 +395,7 @@ export const en = {
                 statusMilestone: "set milestone {name} to {status}",
                 commented: "commented on {name}",
                 deletedComment: "deleted a comment on {name}",
+                deletedTask: "deleted task {name}",
                 deletedNote: "deleted note {name}",
                 deletedMilestone: "deleted milestone {name}",
                 deletedTodo: "deleted to-do {name}",

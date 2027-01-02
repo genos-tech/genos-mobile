@@ -390,6 +390,7 @@ export const hi: Messages = {
                 statusMilestone: "ने माइलस्टोन {name} को {status} किया",
                 commented: "ने {name} पर टिप्पणी की",
                 deletedComment: "ने {name} पर एक टिप्पणी हटाई",
+                deletedTask: "ने टास्क {name} हटाया",
                 deletedNote: "ने नोट {name} हटाया",
                 deletedMilestone: "ने माइलस्टोन {name} हटाया",
                 deletedTodo: "ने टू-डू {name} हटाया",

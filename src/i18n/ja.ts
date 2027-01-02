@@ -382,6 +382,7 @@ export const ja: Messages = {
                 statusMilestone: "マイルストーン {name} を {status} にしました",
                 commented: "{name} にコメントしました",
                 deletedComment: "{name} のコメントを削除しました",
+                deletedTask: "タスク {name} を削除しました",
                 deletedNote: "ノート {name} を削除しました",
                 deletedMilestone: "マイルストーン {name} を削除しました",
                 deletedTodo: "To-Do {name} を削除しました",
