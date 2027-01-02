@@ -96,7 +96,9 @@ export const ActivityCard = memo(function ActivityCard({
             ? { id: row.picture.userId, name: row.picture.person }
             : null;
     const justDone = useChanged(read);
-    const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, row.text, time];
+    // Only what a person wrote is read with its pictures' names.
+    const words = row.plain ? row.text : row.text && said(row.text);
+    const label = [read ? "" : t.inbox.unread, spoken(row.sentence), row.via, words, time];
     return (
         <View
             style={{
@@ -129,7 +131,7 @@ export const ActivityCard = memo(function ActivityCard({
                         >
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={said(label.filter(Boolean).join(". "))}
+                                accessibilityLabel={label.filter(Boolean).join(". ")}
                                 {...spokenActions(
                                     ...(looked
                                         ? [
@@ -177,7 +179,11 @@ export const ActivityCard = memo(function ActivityCard({
                                             marks={row.marks}
                                             variant="secondary"
                                             numberOfLines={large ? undefined : 2}
-                                            text={row.text}
+                                            text={
+                                                row.plain
+                                                    ? [{ text: row.text, plain: true }]
+                                                    : row.text
+                                            }
                                         />
                                     ) : null}
                                 </View>
@@ -224,9 +230,7 @@ export const ActivityCard = memo(function ActivityCard({
                             ) : (
                                 <Press
                                     accessibilityRole="button"
-                                    accessibilityLabel={said(
-                                        `${t.inbox.done}: ${spoken(row.sentence)}`
-                                    )}
+                                    accessibilityLabel={`${t.inbox.done}: ${spoken(row.sentence)}`}
                                     onPress={() => {
                                         haptics.selection();
                                         onDone(entry.key);

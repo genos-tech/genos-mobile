@@ -53,14 +53,15 @@ export function useNoteActions(kind: NoteKind, id: string) {
     const rights = facts ? rightsOfNote(kind, facts, lists) : null;
     const title = facts?.title || t.notes.untitled;
 
-    async function run(work: () => Promise<unknown>) {
+    async function run(work: () => Promise<unknown>, offline?: string) {
         if (busy.current) return;
         busy.current = true;
         try {
             await work();
         } catch (error) {
             haptics.error();
-            Alert.alert(words.problem[noteProblem(error)]);
+            const problem = noteProblem(error);
+            Alert.alert((problem === "offline" && offline) || words.problem[problem]);
         } finally {
             busy.current = false;
         }
@@ -69,7 +70,8 @@ export function useNoteActions(kind: NoteKind, id: string) {
     /** Asked of the server's lists: the device's can be old. Null, and said, when it cannot. */
     async function freeToDelete(): Promise<boolean> {
         const now = await working("working", async () => data?.notes.anew());
-        if (!now) Alert.alert(words.problem.offline);
+        // After "Delete" one wants to know whether the note is gone.
+        if (!now) Alert.alert(words.notDeletedOffline);
         else if (hasSubNotes(now, kind, id)) Alert.alert(words.problem.subNotes);
         else return true;
         return false;
@@ -100,7 +102,7 @@ export function useNoteActions(kind: NoteKind, id: string) {
                         } finally {
                             setDeleting(false);
                         }
-                    }),
+                    }, words.notDeletedOffline),
             },
         ]);
     }
@@ -109,7 +111,7 @@ export function useNoteActions(kind: NoteKind, id: string) {
         haptics.selection();
         void run(async () => {
             if (await freeToDelete()) ask();
-        });
+        }, words.notDeletedOffline);
     }
 
     const share = () =>

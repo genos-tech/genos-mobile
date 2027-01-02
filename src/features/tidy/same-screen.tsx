@@ -10,7 +10,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/button";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -82,7 +81,7 @@ export function TidySameScreen() {
                     >
                         {tag}
                     </ThemedText>
-                    <EmojiText variant="body" text={one.title} />
+                    <ThemedText variant="body">{one.title}</ThemedText>
                     <ThemedText variant="footnote">{facts}</ThemedText>
                 </View>
             </CardRow>

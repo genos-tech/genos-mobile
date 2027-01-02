@@ -7,8 +7,9 @@ import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
 import { spokenActions } from "@/components/swipe";
 import type { TextFieldRef } from "@/components/text-field";
+import { ThemedText } from "@/components/themed-text";
 import { noonOf } from "@/features/capture/use-capture";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
+import { useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
 import { useMessages } from "@/i18n";
@@ -281,7 +282,6 @@ function Card({
 }) {
     const t = useMessages();
     const large = useLargeText();
-    const said = useSpokenEmoji();
     const facts = meta.filter((line) => line.length);
     return (
         <View
@@ -298,14 +298,12 @@ function Card({
             <Press
                 accessible
                 accessibilityRole={onOpen ? "button" : "text"}
-                accessibilityLabel={said(
-                    [
-                        spoken(sentence),
-                        ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
-                    ].join(". ")
-                )}
+                accessibilityLabel={[
+                    spoken(sentence),
+                    ...facts.map((line) => line.map((fact) => fact.text).join(", ")),
+                ].join(". ")}
                 accessibilityHint={
-                    onOpen && opens ? said(format(t.inbox.open, { name: opens })) : undefined
+                    onOpen && opens ? format(t.inbox.open, { name: opens }) : undefined
                 }
                 {...(who &&
                     spokenActions({
@@ -356,11 +354,9 @@ function Card({
                                             size={icon === "star.fill" ? 12 : 14}
                                         />
                                     ) : null}
-                                    <EmojiText
-                                        variant="footnote"
-                                        style={{ flexShrink: 1 }}
-                                        text={text}
-                                    />
+                                    <ThemedText variant="footnote" style={{ flexShrink: 1 }}>
+                                        {text}
+                                    </ThemedText>
                                 </View>
                             ))}
                         </View>
@@ -545,7 +541,9 @@ function Said({
             }}
         >
             <LineSymbol name={icon} tintColor={TONE[icon]} size={17} />
-            <EmojiText variant="secondary" style={{ flexShrink: 1 }} text={text} />
+            <ThemedText variant="secondary" style={{ flexShrink: 1 }}>
+                {text}
+            </ThemedText>
         </View>
     );
 }

@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { colors, spacing } from "@/theme";
 import { format } from "@shared/format";
@@ -101,7 +100,7 @@ export function TidyPlaceScreen() {
                 contentContainerStyle={{ paddingBottom: insets.bottom + spacing.md }}
                 ListHeaderComponent={
                     <View style={{ padding: spacing.md, gap: spacing.xs }}>
-                        <EmojiText variant="body" text={`${line.displayId} ${line.title}`} />
+                        <ThemedText variant="body">{`${line.displayId} ${line.title}`}</ThemedText>
                         {line.fix.owner ? (
                             <ThemedText variant="footnote">
                                 {format(w.theirs, {
@@ -126,7 +125,7 @@ export function TidyPlaceScreen() {
                             style={{ minHeight: 52, paddingVertical: spacing.sm }}
                         >
                             <View style={{ flex: 1, justifyContent: "center", gap: 2 }}>
-                                <EmojiText variant="body" text={title} />
+                                <ThemedText variant="body">{title}</ThemedText>
                                 {facts ? (
                                     <ThemedText variant="footnote">{facts}</ThemedText>
                                 ) : null}

@@ -292,6 +292,8 @@ export const fr: Messages = {
             note_folder: "Approuvé. Il est maintenant dans vos notes partagées.",
         },
         read: {
+            tidyLeft: "Restant : {count}.",
+            allTidy: "Tout est en ordre.",
             gone: "Ce rapport n’existe plus",
             goneBody: "Il n’est plus dans votre boîte de réception.",
             late: "En retard",
@@ -356,6 +358,7 @@ export const fr: Messages = {
                 mentionedIn: "{name} vous a mentionné dans {place}",
                 replied: "{name} a répondu à votre fil",
                 commented: "{name} a commenté {place}",
+                yourApp: "Votre app d'IA",
                 reacted: "{name} a réagi {emoji} à votre message",
                 assigned: "{name} vous a assigné {place}",
                 assignedYou: "{place} vous a été assigné",
@@ -1122,6 +1125,7 @@ export const fr: Messages = {
             deleteTitle: "Supprimer « {name} » ?",
             deleteBody:
                 "Elle est supprimée pour toutes les personnes qui peuvent l’ouvrir. Cette action est irréversible.",
+            notDeletedOffline: "La note n’a pas été supprimée. Vous êtes hors ligne.",
             toTeamTitle: "Déplacer vers « {name} » ?",
             toTeamBody:
                 "Toutes les personnes qui peuvent ouvrir ce dossier pourront lire la note.",
@@ -1410,6 +1414,7 @@ export const fr: Messages = {
             of: "Annuler : {change}",
             undoing: "Annulation en cours…",
             made: {
+                named: "« {name} » créée",
                 create_task: "Tâche créée",
                 update_task: "Tâche modifiée",
                 add_comment: "Commentaire publié",
@@ -1760,7 +1765,6 @@ export const fr: Messages = {
         name: "Nom",
         jobTitle: "Poste",
         about: "À propos",
-        aboutHint: "Le **gras**, l’_italique_, les liens et les listes sont pris en charge.",
         save: "Enregistrer",
         saving: "Sauvegarde…",
         nameEmpty: "Le nom ne peut pas être vide.",
@@ -1810,7 +1814,8 @@ export const fr: Messages = {
         open: "Inviter des membres",
         title: "Inviter des membres",
         field: "Adresses e-mail",
-        hint: "Une ou plusieurs. Chaque personne reçoit un lien réservé à son adresse.",
+        titleTo: "Inviter dans {team}",
+        hint: "Une ou plusieurs, séparées par une espace ou une virgule. Chaque personne reçoit un lien réservé à son adresse.",
         send: "Envoyer",
         sending: "Envoi…",
         invalid: "Adresses e-mail non valides : {emails}",

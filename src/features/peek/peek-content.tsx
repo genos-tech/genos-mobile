@@ -151,12 +151,9 @@ function Head({ mark, title, detail }: { mark: ReactNode; title: string; detail?
         <>
             {mark}
             <View style={{ flex: 1 }}>
-                <EmojiText
-                    variant="headline"
-                    numberOfLines={2}
-                    accessibilityRole="header"
-                    text={title}
-                />
+                <ThemedText variant="headline" numberOfLines={2} accessibilityRole="header">
+                    {title}
+                </ThemedText>
                 {detail ? <ThemedText variant="footnote">{detail}</ThemedText> : null}
             </View>
         </>
@@ -493,7 +490,11 @@ function NotePeek({ peek }: { peek: Extract<Peek, { kind: "note" }> }) {
         >
             <View style={{ padding: spacing.md, gap: spacing.sm }}>
                 {peek.words.filter(Boolean).map((words, index) => (
-                    <EmojiText key={index} variant={index ? "body" : "secondary"} text={words} />
+                    <EmojiText
+                        key={index}
+                        variant={index ? "body" : "secondary"}
+                        text={index ? words : [{ text: words, plain: true }]}
+                    />
                 ))}
             </View>
         </Frame>

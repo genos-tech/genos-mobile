@@ -29,7 +29,7 @@ export const agentWorkEs: Strings<typeof agentWorkEn> = {
     pickedUpBy: "Recogida por {app} {time}",
     pickedUpByApp: "Recogida por tu app de IA {time}",
     openTask: "Abrir tarea",
-    quiet: "Ahora no hay trabajo del agente que mostrar.",
+    quiet: "Aquí aparece en qué trabajan tus apps de IA.",
     loadFailed: "No se pudo cargar el trabajo del agente",
     loadFailedBody: "Genos no respondió. No se ha perdido nada.",
     offlineBody: "Estás sin conexión. Aparecerá aquí cuando te conectes.",

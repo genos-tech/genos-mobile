@@ -1,12 +1,11 @@
 /** The rows of the note lists. */
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ComponentProps, memo } from "react";
-import { I18nManager, View } from "react-native";
+import { I18nManager, View, Switch } from "react-native";
 
 import { CardRow, type Place, ROW_START } from "@/components/rows";
 import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import type { Times } from "@/i18n/time";
 import { colors, spacing, useIconScale, useLargeText } from "@/theme";
@@ -65,7 +64,7 @@ export function PlaceLine({
     );
 }
 
-/** Shows or hides the closed milestones: an eye, and how many there are. */
+/** Shows or hides the closed milestones: a switch, and how many there are. */
 export function ClosedLine({
     count,
     shown,
@@ -103,6 +102,10 @@ export function ClosedLine({
             <ThemedText style={{ color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
                 {count}
             </ThemedText>
+            {/* The row is the switch: this one shows what a tap will do. */}
+            <View pointerEvents="none" accessibilityElementsHidden>
+                <Switch value={shown} trackColor={{ true: colors.accent }} />
+            </View>
         </CardRow>
     );
 }
@@ -139,7 +142,6 @@ export const NoteLine = memo(function NoteLine({
 }) {
     const t = useMessages();
     const large = useLargeText();
-    const said = useSpokenEmoji();
     const title = note.title || t.notes.untitled;
     const star = starred ? t.notes.folder.unstar : t.notes.folder.star;
     const time = note.at ? times.short(note.at, today) : "";
@@ -160,7 +162,7 @@ export const NoteLine = memo(function NoteLine({
             first={first}
             last={last}
             indent={indent}
-            label={said([title, under, detail, time].filter(Boolean).join(". "))}
+            label={[title, under, detail, time].filter(Boolean).join(". ")}
             spoken={
                 onStar &&
                 spokenActions({ key: "favorite", title: star, run: () => onStar(note, !starred) })
@@ -184,21 +186,23 @@ export const NoteLine = memo(function NoteLine({
                 </View>
             ) : null}
             <View style={{ flex: large ? undefined : 1, gap: 2, marginStart: indent }}>
-                <EmojiText
+                <ThemedText
                     numberOfLines={large ? undefined : 2}
                     style={{
                         fontWeight: "500",
                         color: note.title ? colors.text : colors.textSecondary,
                     }}
-                    text={title}
-                />
+                >
+                    {title}
+                </ThemedText>
                 {detail ? (
-                    <EmojiText
+                    <ThemedText
                         variant="secondary"
                         numberOfLines={large ? 2 : 1}
                         style={{ color: colors.textSecondary }}
-                        text={detail}
-                    />
+                    >
+                        {detail}
+                    </ThemedText>
                 ) : null}
             </View>
             {when ? (

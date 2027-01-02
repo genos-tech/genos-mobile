@@ -92,9 +92,9 @@ export const ChatListRow = memo(function ChatListRow({
         : plain;
     const unread = row.unread !== null || row.marked;
     const time = row.at === null ? "" : times.short(row.at, now);
-    const line = row.from
-        ? format(t.chats.row.said, { name: row.from, text: row.text })
-        : row.text;
+    // The name is plain text: only what was written shows pictures.
+    const from = row.from ? format(t.chats.row.said, { name: row.from, text: "" }) : "";
+    const line = from ? [{ text: from, plain: true }, { text: row.text }] : row.text;
 
     // Offered by a server that keeps the mark, for a chat with something in it.
     const canUnread = chat.markedUnread !== undefined && chat.latestMessage !== null;
@@ -135,7 +135,7 @@ export const ChatListRow = memo(function ChatListRow({
             format(row.draft ? t.chat.appDraft.from : t.inbox.words.said.via, {
                 app: VIA_APP_NAMES[row.viaApp],
             }),
-        row.text && said(line),
+        row.text && from + said(row.text),
         time,
     ];
     return (

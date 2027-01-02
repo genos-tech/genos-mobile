@@ -189,7 +189,11 @@ PLAYS.undo = (t) => {
     const { says, then } = PLAYS.done!(t);
     const made = {
         ...step("result", 2, "create_task"),
-        undo: { step_id: 1, available_until: "2030-01-01T00:00:00Z" },
+        undo: {
+            step_id: 1,
+            available_until: "2030-01-01T00:00:00Z",
+            task: { task_id: 219, project_id: 1, title: t.task.title },
+        },
     };
     return { says: [step("start", 2, "create_task"), made, ...says], then };
 };

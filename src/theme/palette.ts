@@ -10,6 +10,9 @@ const light = {
     raised: "#ffffff",
     fill: "#f0eef4",
     fill2: "#e6e3ec",
+    /** A button that is not the main one. In the dark one step above `fill`, which has almost no
+     *  edge on a card. */
+    buttonFill: "#f0eef4",
     /**
      * `fill` as a tint, for code in the message field: its library draws an opaque ground at 40%,
      * which all but hides it.
@@ -68,6 +71,7 @@ export const palette: Record<"light" | "dark", Record<ColorName, string>> = {
         raised: "#25222a",
         fill: "#25222a",
         fill2: "#332f39",
+        buttonFill: "#37333f",
         fieldFill: "rgba(213,203,225,0.12)",
         sheetFill: "#332f39",
         segment: "#5a5563",

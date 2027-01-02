@@ -13,6 +13,8 @@ export interface UndoStep {
     did?: "deleted" | "restored" | "partly";
     /** Why it did not. "failed" may be tried again. */
     why?: "changed" | "expired" | "denied" | "done" | "failed";
+    /** The task that was made, where one was (and the server says which). */
+    task?: { id: string; projectId: string | null; title: string };
 }
 
 type Values = Record<string, unknown>;
@@ -23,7 +25,17 @@ export function readUndo(value: unknown, step = 0, tool = ""): UndoStep | null {
     const stepId = row?.step_id;
     const until = Date.parse(String(row?.available_until));
     if (typeof stepId !== "number" || !Number.isFinite(until)) return null;
+    const made = row!.task as Values | undefined;
+    const task =
+        made && typeof made.title === "string" && typeof made.task_id === "number"
+            ? {
+                  id: String(made.task_id),
+                  projectId: typeof made.project_id === "number" ? String(made.project_id) : null,
+                  title: made.title,
+              }
+            : undefined;
     return {
+        ...(task && { task }),
         stepId,
         step: typeof row!.step === "number" ? row!.step : step,
         tool: typeof row!.tool_name === "string" ? row!.tool_name : tool,

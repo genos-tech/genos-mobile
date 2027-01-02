@@ -17,11 +17,11 @@ const VARIANTS = {
     /** The one main action of a screen. */
     primary: { ground: "accent", text: colors.onAccent },
     /** Any other action. */
-    neutral: { ground: "fill", text: colors.text },
+    neutral: { ground: "buttonFill", text: colors.text },
     /** A small way out, next to one of the others or under a text. */
     link: { ground: null, text: colors.accentText },
     /** Takes something away. */
-    danger: { ground: "fill", text: colors.danger },
+    danger: { ground: "buttonFill", text: colors.danger },
     /** Takes something away for good: the main action of a sheet that asks before it. */
     destroy: { ground: "dangerFill", text: colors.onAccent },
 } as const;
@@ -55,7 +55,7 @@ export function Button({
     style?: StyleProp<ViewStyle>;
 } & Pick<PressableProps, "accessibilityRole" | "accessibilityHint">) {
     const { ground, text } = VARIANTS[variant];
-    const background = ground && colors[ground === "fill" && onSheet ? "sheetFill" : ground];
+    const background = ground && colors[ground === "buttonFill" && onSheet ? "sheetFill" : ground];
     return (
         <Press
             accessibilityRole="button"

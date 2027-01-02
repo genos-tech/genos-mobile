@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText, useSpokenEmoji } from "@/features/emoji/emoji-text";
 import { openTarget } from "@/features/links/open-target";
 import { type Messages, useMessages } from "@/i18n";
 import { colors, icons, MIN_TOUCH, radius, spacing, useIconScale, useLargeText } from "@/theme";
@@ -58,7 +57,6 @@ export const sourceName = (source: AskSource, t: Messages["ask"]["source"]): str
 /** What an answer is based on. Each row opens it here in the app, or on the web without a screen. */
 export function Sources({ sources }: { sources: AskSource[] }) {
     const t = useMessages().ask;
-    const said = useSpokenEmoji();
     const large = useLargeText();
     const scale = useIconScale();
     const [all, setAll] = useState(false);
@@ -92,9 +90,7 @@ export function Sources({ sources }: { sources: AskSource[] }) {
                             key={sourceKey(source)}
                             accessible
                             accessibilityRole={target ? "button" : "text"}
-                            accessibilityLabel={said(
-                                kind && kind !== name ? `${name}, ${kind}` : name
-                            )}
+                            accessibilityLabel={kind && kind !== name ? `${name}, ${kind}` : name}
                             disabled={!target}
                             onPress={() => target && openTarget(target)}
                             style={({ pressed }) => ({
@@ -125,12 +121,13 @@ export function Sources({ sources }: { sources: AskSource[] }) {
                                 ]}
                             >
                                 <View style={{ flex: 1 }}>
-                                    <EmojiText
+                                    <ThemedText
                                         variant="secondary"
                                         numberOfLines={large ? undefined : 1}
                                         style={{ color: colors.text, fontWeight: "500" }}
-                                        text={name}
-                                    />
+                                    >
+                                        {name}
+                                    </ThemedText>
                                     {kind && kind !== name ? (
                                         <ThemedText variant="footnote">{kind}</ThemedText>
                                     ) : null}

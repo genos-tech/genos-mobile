@@ -8,7 +8,6 @@ import { MessageView } from "@/components/message-view";
 import { CardRow, placeOf } from "@/components/rows";
 import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { colors, MIN_TOUCH, spacing, useIconScale } from "@/theme";
@@ -96,7 +95,7 @@ export function MoveFolderScreen({ onReady }: { onReady?: () => void }) {
                                         {t.notes.sections[folder.section]}
                                     </ThemedText>
                                 ) : (
-                                    <EmojiText style={{ flex: 1 }} text={place.name} />
+                                    <ThemedText style={{ flex: 1 }}>{place.name}</ThemedText>
                                 )}
                                 {moving === place.id ? (
                                     <ActivityIndicator accessibilityLabel={t.loading} />

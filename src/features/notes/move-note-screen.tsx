@@ -9,7 +9,6 @@ import { CardRow, placeOf } from "@/components/rows";
 import { SheetClose } from "@/components/sheet-close";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
-import { EmojiText } from "@/features/emoji/emoji-text";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { colors, MIN_TOUCH, spacing, useIconScale } from "@/theme";
@@ -124,7 +123,9 @@ export function MoveNoteScreen({ onReady }: { onReady?: () => void }) {
                                                     {t.notes.sections.mine}
                                                 </ThemedText>
                                             ) : (
-                                                <EmojiText style={{ flex: 1 }} text={place.name} />
+                                                <ThemedText style={{ flex: 1 }}>
+                                                    {place.name}
+                                                </ThemedText>
                                             )}
                                             {moving === place.id ? (
                                                 <ActivityIndicator
