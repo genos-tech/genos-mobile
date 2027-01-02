@@ -742,6 +742,19 @@ export const fr: Messages = {
         },
     },
     tasks: {
+        statusWords: {
+            Open: "Ouvert",
+            WIP: "En cours",
+            Blocked: "Bloqué",
+            Pending: "En attente",
+            Closed: "Clôturé",
+            Rejected: "Rejetée",
+            Deleted: "Supprimée",
+        },
+        deleteNamed: "Supprimer « {title} » ?",
+        deleteBody:
+            "Ses sous-tâches, commentaires et fichiers partent avec. Cette app ne peut pas la récupérer.",
+        tagsNotLoaded: "Impossible de charger les étiquettes",
         plan: {
             views: "Affichage",
             tasks: "Tâches",
@@ -994,6 +1007,8 @@ export const fr: Messages = {
         add: "Ajouter une tâche à faire",
         newWords: "Nouvelle tâche à faire",
         closeAdd: "Terminé",
+        addIt: "Ajouter",
+        fromChat: "D’une discussion",
         clearTag: "Afficher de nouveau tous les to-dos",
         done: "Terminée : {title}",
         notSaved: "Non enregistré",
@@ -1974,7 +1989,7 @@ export const fr: Messages = {
     },
     calendar: {
         title: "Calendrier",
-        allDays: "Tous les jours",
+        allDays: "Ouvrir le calendrier",
         noMoreToday: "Plus d’événement aujourd’hui",
         moreToday: "{count, plural, one {# autre aujourd’hui} other {# autres aujourd’hui}}",
         asOf: "mis à jour : {time}",

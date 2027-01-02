@@ -25,7 +25,16 @@ const NAMES = ["GIF", "AI"];
 
 /** What a language writes the same as English. Add a word here only after looking at it. */
 const SAME: Record<string, string[]> = {
-    ja: ["To-Do"],
+    ja: [
+        // The web keeps these words of a status in English (MIP-2934).
+        "Open",
+        "Blocked",
+        "Pending",
+        "Closed",
+        "Rejected",
+        "Deleted",
+        "To-Do",
+    ],
     es: [
         "Chats",
         "Chat",
@@ -114,7 +123,11 @@ test.each(Object.entries(SCRIPTS))("%s is written in its own letters", (code, le
             ""
         );
     const english = words.filter(
-        ([, text]) => !letters.test(text) && /[A-Za-z]{3}/.test(bare(text))
+        ([key, text]) =>
+            !letters.test(text) &&
+            /[A-Za-z]{3}/.test(bare(text)) &&
+            // The web keeps these words of a status in English (MIP-2934).
+            !(code === "ja" && key.includes("statusWords."))
     );
     expect(english.map(([key, text]) => `${key}: ${text}`)).toEqual([]);
 });

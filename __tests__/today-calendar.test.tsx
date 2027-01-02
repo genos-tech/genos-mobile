@@ -104,7 +104,7 @@ test("what is on or still comes, with Join, and the way to the other days", asyn
     expect(opened).toHaveBeenCalledWith(call);
     await fireEvent.press(screen.getByRole("button", { name: /Lunch/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: "/event", params: { id: "Lunch" } });
-    await fireEvent.press(screen.getByRole("button", { name: "All days" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Open calendar" }));
     expect(mockPush).toHaveBeenLastCalledWith("/calendar");
     expect(screen.queryByText(/as of/)).not.toBeOnTheScreen();
 });

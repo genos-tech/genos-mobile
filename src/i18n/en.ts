@@ -738,6 +738,18 @@ export const en = {
         },
     },
     tasks: {
+        statusWords: {
+            Open: "Open",
+            WIP: "In progress",
+            Blocked: "Blocked",
+            Pending: "Pending",
+            Closed: "Closed",
+            Rejected: "Rejected",
+            Deleted: "Deleted",
+        },
+        deleteNamed: "Delete “{title}”?",
+        deleteBody: "Its sub-tasks, comments and files go with it. This app cannot bring it back.",
+        tagsNotLoaded: "The tags could not be loaded",
         plan: {
             views: "View",
             tasks: "Tasks",
@@ -976,6 +988,8 @@ export const en = {
         add: "Add a to-do",
         newWords: "New to-do",
         closeAdd: "Done",
+        addIt: "Add",
+        fromChat: "From a chat",
         clearTag: "Show all to-dos again",
         /** Said after it happened, next to "Undo". */
         done: "Done: {title}",
@@ -1948,7 +1962,7 @@ export const en = {
     },
     calendar: {
         title: "Calendar",
-        allDays: "All days",
+        allDays: "Open calendar",
         noMoreToday: "No more events today",
         moreToday: "{count, plural, one {# more today} other {# more today}}",
         asOf: "as of {time}",

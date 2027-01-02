@@ -1,4 +1,5 @@
 /** What the "…" of a task page does with the task as a whole, and what it shows of that. */
+import { format } from "@shared/format";
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
@@ -7,7 +8,6 @@ import type { MenuItem } from "@/components/menu";
 import { openScreen } from "@/features/links/open-address";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
-import { choose } from "@/platform/choose";
 import { haptics } from "@/platform/haptics";
 import { useToday } from "@/platform/use-today";
 import { useTestPress } from "@/platform/test-press";
@@ -70,24 +70,21 @@ export function useTaskActions(task: TaskPage["task"] | undefined) {
     const remove = () => {
         if (!tasks || !task) return;
         if (tasks.isOffline()) return say("offline");
-        choose(
-            t.tasks.deleteTitle,
-            [
-                {
-                    title: t.tasks.deleteTask,
-                    destructive: true,
-                    run: () =>
-                        void working("deleting", () => tasks.remove(task.id)).then(
-                            () => {
-                                haptics.success();
-                                router.back();
-                            },
-                            (error: unknown) => say(whyNot(error))
-                        ),
-                },
-            ],
-            t.chat.cancel
-        );
+        Alert.alert(format(t.tasks.deleteNamed, { title: task.title }), t.tasks.deleteBody, [
+            { text: t.chat.cancel, style: "cancel" },
+            {
+                text: t.tasks.deleteTask,
+                style: "destructive",
+                onPress: () =>
+                    void working("deleting", () => tasks.remove(task.id)).then(
+                        () => {
+                            haptics.success();
+                            router.back();
+                        },
+                        (error: unknown) => say(whyNot(error))
+                    ),
+            },
+        ]);
     };
     useTestPress("task-delete", task ? remove : null);
 

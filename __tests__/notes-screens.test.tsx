@@ -577,14 +577,13 @@ describe("Task Notes and Chat Notes", () => {
         await screen.unmount();
         mockParams = { section: "task", project: "1" };
         await show(<SectionScreen />, filed);
-        // Only the first few, as notes follow them.
-        expect(screen.queryByRole("button", { name: /^Milestone 16/ })).toBeNull();
+        // Six: a row that would show one more is that one instead.
         expect(button(/^Loose\. KSK-21 A task/)).toBeOnTheScreen();
-        await fireEvent.press(button("Show all (6), Milestones"));
         await fireEvent.press(button("Milestone 16, 1 note"));
         expect(mockPush).toHaveBeenLastCalledWith("/notes/task?project=1&milestone=16");
         expect(screen.queryByRole("button", { name: /^Old one/ })).toBeNull();
         await fireEvent.press(screen.getByRole("switch", { name: "Closed milestones, 1" }));
+        await fireEvent.press(button("Show all (7), Milestones"));
         expect(button("Old one, Closed, 1 note")).toBeOnTheScreen();
     });
 

@@ -75,6 +75,7 @@ import {
     priorityName,
     StatusPill,
     tintOf,
+    statusWord,
 } from "./status";
 import { Failed, OfflineLine, useRetry } from "./task-list";
 import { TaskLine } from "./task-line";
@@ -399,7 +400,10 @@ export function TaskScreen({
                                 ) : "child" in item ? (
                                     <TaskLine
                                         row={item.child}
-                                        status={statusName(item.child, value?.statuses)}
+                                        status={statusWord(
+                                            statusName(item.child, value?.statuses),
+                                            t
+                                        )}
                                         tint={tintOf(statusRow(item.child, value?.statuses))}
                                         detail={item.child.assignee?.name}
                                         personId={item.child.assignee?.userId}
@@ -743,10 +747,10 @@ function Top({
 
     const pill = {
         status: task.status,
-        name: statusName(task, statuses),
+        name: statusWord(statusName(task, statuses), t),
         tint: tintOf(statusRow(task, statuses)),
         size: 22 * scale,
-        said: `${t.tasks.status}, ${statusName(task, statuses)}`,
+        said: `${t.tasks.status}, ${statusWord(statusName(task, statuses), t)}`,
     };
 
     return (

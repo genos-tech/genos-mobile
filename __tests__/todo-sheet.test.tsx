@@ -324,7 +324,7 @@ test("one that was made from a message opens it, and its notes can be changed", 
     await waitFor(() => expect(JSON.stringify(row.notes)).toContain("Before one"));
     // The way back is still there.
     expect((row.notes as unknown[]).at(-1)).toEqual(made!.at(-1));
-    await fireEvent.press(screen.getByRole("button", { name: "From DM, Open message" }));
+    await fireEvent.press(screen.getByRole("button", { name: "From a chat, Open message" }));
     expect(mockDismiss).toHaveBeenCalled();
     expect(mockPush).toHaveBeenLastCalledWith("/chat/c1?messageId=9");
 });

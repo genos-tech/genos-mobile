@@ -346,7 +346,7 @@ test("a task's id finds the task: in a place that is kept for it until the serve
     await act(async () =>
         answered({ taskId: 40, displayId: "KSK-40", title: "Old task", status: { status: "WIP" } })
     );
-    await press(/^Old task\. WIP\. KSK-40/);
+    await press(/^Old task\. In progress\. KSK-40/);
     expect(mockPush).toHaveBeenLastCalledWith("/task/40");
 });
 

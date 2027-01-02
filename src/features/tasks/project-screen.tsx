@@ -43,7 +43,7 @@ import {
     TaskList,
     useRetry,
 } from "./task-list";
-import { tintOf } from "./status";
+import { tintOf, statusWord } from "./status";
 import { TaskSkeleton } from "./task-skeleton";
 import { usePage, useTasks, useTaskSearch } from "./use-tasks";
 
@@ -137,7 +137,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const names = page.value?.statuses;
         const { rows: top, under } = topLevel(open);
         const more = (row: TaskRow) => ({
-            status: statusName(row, names),
+            status: statusWord(statusName(row, names), t),
             tint: tintOf(statusRow(row, names)),
             detail: row.assignee?.name,
             personId: row.assignee?.userId,
@@ -154,9 +154,9 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                 groups.length > 1
                     ? { open: isOpen(section), toggle: () => toggle(section) }
                     : undefined;
-            return group(status, status, some, more, fold);
+            return group(status, statusWord(status, t), some, more, fold);
         });
-    }, [asking, found, open, page.value, filter, userId, id, isOpen, toggle]);
+    }, [asking, found, open, page.value, filter, userId, id, isOpen, toggle, t]);
 
     const newMilestone = () =>
         router.push(
@@ -191,14 +191,14 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
         const works = groups.flatMap(({ key: status, rows: some }) => {
             const section = `sprint:${id}:${status}`;
             const says = (row: TaskRow) => ({
-                status: statusName(row, names),
+                status: statusWord(statusName(row, names), t),
                 tint: tintOf(statusRow(row, names)),
                 detail: row.assignee?.name,
                 personId: row.assignee?.userId,
             });
             return group(
                 status,
-                status,
+                statusWord(status, t),
                 some,
                 says,
                 groups.length > 1 || marks.length

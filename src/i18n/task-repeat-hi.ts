@@ -9,6 +9,8 @@ export const taskRepeatHi: typeof taskRepeatEn = {
     monthly: "मासिक",
     onDays: "इन दिनों पर",
     onDay: "तारीख",
+    dayValue: "{day}",
+    pauseSwitch: "रोकें",
     createIt: "कब बनाएँ",
     onThatDay: "उसी दिन",
     daysBefore: "{count} दिन पहले",

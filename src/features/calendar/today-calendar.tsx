@@ -12,7 +12,6 @@ import { Press } from "@/components/press";
 import { CardRow, placeOf } from "@/components/rows";
 import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
-import { useOffline } from "@/features/tasks/use-tasks";
 import { useCalendarHintClosed } from "@/platform/closed-hint";
 import { useMessages } from "@/i18n";
 import { useTimes } from "@/i18n/time";
@@ -98,7 +97,6 @@ export function TodayCalendar() {
     const times = useTimes();
     const router = useRouter();
     const large = useLargeText();
-    const offline = useOffline();
     const now = useNow();
     const { calendar, copy, problem } = useCalendar();
     if (!calendar) return null;
@@ -115,14 +113,14 @@ export function TodayCalendar() {
     const openAll = () => router.push("/calendar");
     const open = (key: string) => router.push({ pathname: "/event", params: { id: key } });
     // The copy says from when it is as soon as it may be behind, and what it could not read.
-    const note =
-        offline || problem
-            ? format(t.calendar.asOf, { time: times.moment(copy.at, now) })
-            : copy.reconnect
-              ? t.calendar.reconnect.one
-              : copy.partial
-                ? t.calendar.partial
-                : "";
+    // Without a connection the list itself says from when it is: once is enough.
+    const note = problem
+        ? format(t.calendar.asOf, { time: times.moment(copy.at, now) })
+        : copy.reconnect
+          ? t.calendar.reconnect.one
+          : copy.partial
+            ? t.calendar.partial
+            : "";
 
     if (!left.length) {
         const none = all.length ? t.calendar.noMoreToday : t.calendar.nothingToday;

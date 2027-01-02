@@ -176,7 +176,9 @@ describe("the tab", () => {
         await screen.findByText("Print tickets");
         expect(headers()).toEqual(["Late, 1", "Today, 1", "No due date, 2"]);
         expect(
-            button("Order printer paper. WIP. KSK-1. Due 2 days late. Priority High. Kiosk launch")
+            button(
+                "Order printer paper. In progress. KSK-1. Due 2 days late. Priority High. Kiosk launch"
+            )
         ).toBeOnTheScreen();
         expect(button("Label the keys. Open. KSK-3. Front desk")).toBeOnTheScreen();
         await fireEvent.press(button(/^Print tickets/));
@@ -286,7 +288,7 @@ describe("a project", () => {
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");
         expect(title.now).toBe("Kiosk launch");
-        expect(headers()).toEqual(["Open, 2", "WIP, 1"]);
+        expect(headers()).toEqual(["Open, 2", "In progress, 1"]);
         expect(
             button("Paper for guests. Open. KSK-5. Priority Normal. Ben. 1 sub-task")
         ).toBeOnTheScreen();
@@ -297,7 +299,7 @@ describe("a project", () => {
         choices.set({ projectFilters: { p1: "mine", p2: "Closed" } });
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");
-        expect(headers()).toEqual(["Open, 1", "WIP, 1", "Blocked, 1"]);
+        expect(headers()).toEqual(["Open, 1", "In progress, 1", "Blocked, 1"]);
         expect(choices.get().project).toBe(1);
         await fireEvent.press(screen.getByRole("menuitem", { name: "All open" }));
         expect(choices.get().projectFilters).toEqual({ p2: "Closed" });
@@ -317,7 +319,7 @@ describe("a project", () => {
         await show(full(), <ProjectScreen id={1} />);
         await screen.findByText("Print tickets");
         await fireEvent.press(screen.getByRole("menuitem", { name: "Assigned to me" }));
-        expect(headers()).toEqual(["Open, 1", "WIP, 1", "Blocked, 1"]);
+        expect(headers()).toEqual(["Open, 1", "In progress, 1", "Blocked, 1"]);
         expect(screen.queryByText("Paper for guests")).toBeNull();
     });
 
@@ -739,13 +741,13 @@ describe("changing a task", () => {
                 .flatMap((choice) => (choice.chosen ? choice.title : []));
         expect(menuChoices("Status")).toEqual([
             "Open",
-            "WIP",
+            "In progress",
             "Blocked",
             "Pending",
             "Closed",
             "Rejected",
         ]);
-        expect(ticked("Status")).toEqual(["WIP"]);
+        expect(ticked("Status")).toEqual(["In progress"]);
         expect(menuChoices("Priority")).toEqual(["Minimal", "Low", "Normal", "High", "Critical"]);
         expect(menuChoices("Effort")).toEqual(["Minimal", "Low", "Moderate", "High", "Extensive"]);
         expect(ticked("Priority")).toEqual(["High"]);
@@ -1614,9 +1616,11 @@ describe("the links and files of a task", () => {
 describe("what is done with a task as a whole", () => {
     const item = (name: string) => screen.queryByRole("menuitem", { name });
     const sure = () =>
-        jest
-            .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
-            .mockImplementation((_, chosen) => chosen(0));
+        jest.spyOn(Alert, "alert").mockImplementation((title, body, buttons) => {
+            expect(title).toBe("Delete “Order printer paper”?");
+            expect(body).toContain("sub-tasks, comments and files");
+            buttons?.find((one) => one.style === "destructive")?.onPress?.();
+        });
 
     test("deleted after asking, and the screen is left", async () => {
         const asked = sure();
@@ -1767,7 +1771,7 @@ describe("what is done with a task as a whole", () => {
         const made = await show(server, <Text>x</Text>);
         await made.tasks.refresh("task:1");
         await screen.rerender(<HistoryScreen id="1" />);
-        expect(await screen.findByText("Status: WIP")).toBeOnTheScreen();
+        expect(await screen.findByText("Status: In progress")).toBeOnTheScreen();
         expect(screen.getByText(/^Ben · /)).toBeOnTheScreen();
         // What the app does not know is still a line, and an id is not shown.
         expect(screen.getByText("Changed")).toBeOnTheScreen();
@@ -2088,7 +2092,7 @@ describe("long sections", () => {
         await screen.findByText("Other");
         const jobs = () => screen.queryAllByText(/^Job /).length;
         expect(jobs()).toBe(5);
-        expect(headers()).toEqual(["Open, 7", "WIP, 1"]);
+        expect(headers()).toEqual(["Open, 7", "In progress, 1"]);
         await fireEvent.press(button("Show all (7), Open"));
         expect(jobs()).toBe(7);
         await fireEvent.press(button("Show less, Open"));

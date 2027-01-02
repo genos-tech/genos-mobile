@@ -1,4 +1,5 @@
 /** A new milestone of a project: its name, and if wanted a due date and a sprint. */
+import { LineSymbol } from "@/components/line-symbol";
 import { Stack, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
@@ -132,9 +133,16 @@ export function NewMilestoneScreen({
                         }}
                     >
                         <ThemedText>{words.due}</ThemedText>
-                        <ThemedText style={{ color: colors.textSecondary }}>
-                            {due ? times.coming(dayOf(due), today) : words.none}
-                        </ThemedText>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                            <ThemedText style={{ color: colors.textSecondary }}>
+                                {due ? times.coming(dayOf(due), today) : words.none}
+                            </ThemedText>
+                            <LineSymbol
+                                name="chevron.up.chevron.down"
+                                tintColor={colors.textTertiary}
+                                size={12}
+                            />
+                        </View>
                     </CardRow>
                     <MenuRow
                         place={{ first: false, last: true }}

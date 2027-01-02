@@ -1,7 +1,15 @@
 import { Stack, useRouter } from "expo-router";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, Pressable, StyleSheet, TextInput, View } from "react-native";
+import {
+    Alert,
+    AppState,
+    Pressable,
+    StyleSheet,
+    TextInput,
+    View,
+    useWindowDimensions,
+} from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -30,10 +38,12 @@ import type { ShownTodo, Todos } from "@shared/todos";
 import { Check } from "./check";
 import { useText } from "./use-text";
 import { TodoTagChip } from "./tag-chip";
-import { sourceKind, todoActions, useTodoActs } from "./use-todo-acts";
+import { sourceKind, todoActions, useTodoActs, sourceName } from "./use-todo-acts";
 import { useTodoActions, useTodos } from "./use-todos";
 
 const ICON = 28;
+/** The height of one line of the title at the usual text size. */
+const FIRST_LINE = 25;
 const PART_ICON = 22;
 const GAP = 12;
 
@@ -115,6 +125,7 @@ function TodoSheet({
     const t = all.todos;
     const insets = useSafeAreaInsets();
     const scale = useIconScale();
+    const grown = Math.min(useWindowDimensions().fontScale, 2.5);
     const router = useRouter();
     const times = useTimes();
     const today = useToday();
@@ -218,13 +229,16 @@ function TodoSheet({
                             minHeight: MIN_TOUCH,
                             paddingStart: spacing.md,
                             paddingEnd: GAP,
-                            paddingTop: spacing.sm,
+                            // On the middle of the first line, however large the words are.
+                            paddingTop:
+                                spacing.sm + Math.max(0, (FIRST_LINE * grown - ICON * scale) / 2),
                         }}
                     />
                     <TextInput
                         {...title}
                         multiline
                         scrollEnabled={false}
+                        maxFontSizeMultiplier={2.5}
                         maxLength={TODO_TITLE_LENGTH}
                         returnKeyType="done"
                         submitBehavior="blurAndSubmit"
@@ -281,7 +295,7 @@ function TodoSheet({
                     <View style={group}>
                         <Choice
                             icon={sourceKind(all, source).icon}
-                            name={source.from}
+                            name={sourceName(all, source)}
                             value={sourceKind(all, source).action}
                             opens
                             last

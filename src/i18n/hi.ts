@@ -740,6 +740,18 @@ export const hi: Messages = {
         },
     },
     tasks: {
+        statusWords: {
+            Open: "ओपन",
+            WIP: "प्रगति पर",
+            Blocked: "अवरुद्ध",
+            Pending: "लंबित",
+            Closed: "बंद",
+            Rejected: "अस्वीकृत",
+            Deleted: "हटाया गया",
+        },
+        deleteNamed: "“{title}” हटाएँ?",
+        deleteBody: "इसके सब-टास्क, कमेंट और फ़ाइलें भी हटेंगी। यह ऐप इसे वापस नहीं ला सकता।",
+        tagsNotLoaded: "टैग लोड नहीं हो सके",
         plan: {
             views: "व्यू",
             tasks: "टास्क",
@@ -991,6 +1003,8 @@ export const hi: Messages = {
         add: "टू-डू जोड़ें",
         newWords: "नया टू-डू",
         closeAdd: "हो गया",
+        addIt: "जोड़ें",
+        fromChat: "चैट से",
         clearTag: "सभी टू-डू फिर दिखाएँ",
         done: "पूरा हुआ: {title}",
         notSaved: "सहेजा नहीं गया",
@@ -1962,7 +1976,7 @@ export const hi: Messages = {
     },
     calendar: {
         title: "कैलेंडर",
-        allDays: "सभी दिन",
+        allDays: "कैलेंडर खोलें",
         noMoreToday: "आज और कोई इवेंट नहीं",
         moreToday: "{count, plural, one {आज # और} other {आज # और}}",
         asOf: "{time} तक की जानकारी",

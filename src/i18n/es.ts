@@ -741,6 +741,19 @@ export const es: Messages = {
         },
     },
     tasks: {
+        statusWords: {
+            Open: "Abierta",
+            WIP: "En curso",
+            Blocked: "Bloqueada",
+            Pending: "Pendiente",
+            Closed: "Cerrada",
+            Rejected: "Rechazada",
+            Deleted: "Eliminada",
+        },
+        deleteNamed: "¿Eliminar «{title}»?",
+        deleteBody:
+            "También se eliminan sus subtareas, comentarios y archivos. Esta app no puede recuperarla.",
+        tagsNotLoaded: "No se pudieron cargar las etiquetas",
         plan: {
             views: "Vista",
             tasks: "Tareas",
@@ -993,6 +1006,8 @@ export const es: Messages = {
         add: "Añadir un pendiente",
         newWords: "Nuevo pendiente",
         closeAdd: "Listo",
+        addIt: "Añadir",
+        fromChat: "De un chat",
         clearTag: "Volver a mostrar todos los pendientes",
         done: "Hecho: {title}",
         notSaved: "No se guardó",
@@ -1970,7 +1985,7 @@ export const es: Messages = {
     },
     calendar: {
         title: "Calendario",
-        allDays: "Todos los días",
+        allDays: "Abrir calendario",
         noMoreToday: "No quedan eventos hoy",
         moreToday: "{count, plural, one {# más hoy} other {# más hoy}}",
         asOf: "actualizado: {time}",

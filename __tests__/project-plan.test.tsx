@@ -124,7 +124,7 @@ test("milestones by their due day with their progress, the finished ones behind 
     await part("Milestones");
     expect(await screen.findByText("Demo day", hidden)).toBeOnTheScreen();
     expect(rows()).toEqual([
-        expect.stringMatching(/^Demo day\. WIP\. 3 of 8 done\. Due /),
+        expect.stringMatching(/^Demo day\. In progress\. 3 of 8 done\. Due /),
         expect.stringMatching(/^Later one\. Open\. 0 of 0 done\. Due /),
         "Closed milestones: 1. Show",
     ]);

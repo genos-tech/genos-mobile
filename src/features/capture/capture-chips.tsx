@@ -42,6 +42,7 @@ function Chip({
     /** Or a menu, for a few. */
     items?: MenuItem[];
 }) {
+    const large = useLargeText();
     const shape = (
         <View
             style={{
@@ -61,8 +62,13 @@ function Chip({
             )}
             <ThemedText
                 variant="secondary"
-                numberOfLines={1}
-                style={{ maxWidth: 220, fontWeight: "500", color: colors.text }}
+                numberOfLines={large ? undefined : 1}
+                style={{
+                    maxWidth: large ? undefined : 220,
+                    flexShrink: 1,
+                    fontWeight: "500",
+                    color: colors.text,
+                }}
             >
                 {text}
             </ThemedText>

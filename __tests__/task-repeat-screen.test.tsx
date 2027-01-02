@@ -98,7 +98,7 @@ test("weekly takes its days and how early the task is made", async () => {
     const server = withTask();
     await show(server);
     await act(async () => void chooseFrom("How often", "Weekly"));
-    await act(async () => void chooseFrom("Create it", "3 days before"));
+    await act(async () => void chooseFrom("Make the task", "3 days before it is due"));
     await press("Repeat");
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     const [sent] = written(server);
@@ -134,7 +134,7 @@ test("resuming with a new rule asks to resume first, so a refusal stores nothing
     const server = withTask({ ...monthly, state: "paused", pausedReason: "too_many_open" });
     await show(server);
     await act(async () => void chooseFrom("How often", "Daily"));
-    await fireEvent(screen.getByRole("switch", { name: "Paused" }), "valueChange", false);
+    await fireEvent(screen.getByRole("switch", { name: "Pause" }), "valueChange", false);
     await press("Save");
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(written(server).map(({ path }) => path)).toEqual([`patch ${PATH}`, `put ${PATH}`]);
@@ -144,7 +144,7 @@ test("it says why it is paused, and resuming changes no rule", async () => {
     const server = withTask({ ...monthly, state: "paused", pausedReason: "too_many_open" });
     await show(server);
     expect(screen.getByText(/^Paused: 10 of its tasks are open/)).toBeOnTheScreen();
-    await fireEvent(screen.getByRole("switch", { name: "Paused" }), "valueChange", false);
+    await fireEvent(screen.getByRole("switch", { name: "Pause" }), "valueChange", false);
     await press("Save");
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(written(server)).toEqual([{ path: `patch ${PATH}`, body: { paused: false } }]);
@@ -170,7 +170,7 @@ test("without the right to set one it can only be paused or stopped, and no plan
     expect(screen.getByText("Repeating tasks aren’t available to you.")).toBeOnTheScreen();
     expect(screen.queryByText(/\bplan\b/i)).toBeNull();
     expect(disabled("Save")).toBe(true);
-    await fireEvent(screen.getByRole("switch", { name: "Paused" }), "valueChange", true);
+    await fireEvent(screen.getByRole("switch", { name: "Pause" }), "valueChange", true);
     await press("Save");
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
     expect(written(server)).toEqual([{ path: `patch ${PATH}`, body: { paused: true } }]);

@@ -9,6 +9,8 @@ export const taskRepeatZh: typeof taskRepeatEn = {
     monthly: "每月",
     onDays: "在这些天",
     onDay: "日期",
+    dayValue: "{day}日",
+    pauseSwitch: "暂停",
     createIt: "创建时间",
     onThatDay: "当天",
     daysBefore: "提前 {count} 天",

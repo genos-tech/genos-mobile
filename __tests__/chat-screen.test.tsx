@@ -1181,7 +1181,7 @@ describe("what belongs to a thread", () => {
             ],
             [PREFERENCES]: { muted_targets: [] },
         });
-        await fireEvent.press(screen.getByLabelText("Open task: KSK-7 Print, WIP"));
+        await fireEvent.press(screen.getByLabelText("Open task: KSK-7 Print, In progress"));
         expect(mockRouter.push).toHaveBeenLastCalledWith("/task/7");
         await fireEvent.press(screen.getByLabelText("Open note: Samples"));
         expect(mockRouter.push).toHaveBeenLastCalledWith("/note/8?kind=chat");
@@ -1200,7 +1200,7 @@ describe("what belongs to a thread", () => {
         expect(
             screen.getAllByLabelText(/^Open task: /).map((one) => one.props.accessibilityLabel)
         ).toEqual([
-            "Open task: KSK-7 Print, WIP",
+            "Open task: KSK-7 Print, In progress",
             "Open task: KSK-8 Ink, Closed",
             "Open task: KSK-9 Paper, Open",
         ]);

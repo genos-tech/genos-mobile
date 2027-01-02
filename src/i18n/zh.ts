@@ -738,6 +738,18 @@ export const zh: Messages = {
         },
     },
     tasks: {
+        statusWords: {
+            Open: "待处理",
+            WIP: "进行中",
+            Blocked: "已阻塞",
+            Pending: "搁置",
+            Closed: "已关闭",
+            Rejected: "已拒绝",
+            Deleted: "已删除",
+        },
+        deleteNamed: "删除“{title}”？",
+        deleteBody: "子任务、评论和文件会一并删除。此应用无法恢复。",
+        tagsNotLoaded: "无法加载标签",
         plan: {
             views: "视图",
             tasks: "任务",
@@ -989,6 +1001,8 @@ export const zh: Messages = {
         add: "添加待办",
         newWords: "新待办",
         closeAdd: "完成",
+        addIt: "添加",
+        fromChat: "来自聊天",
         clearTag: "重新显示全部待办",
         done: "已完成：{title}",
         notSaved: "未保存",
@@ -1939,7 +1953,7 @@ export const zh: Messages = {
     },
     calendar: {
         title: "日历",
-        allDays: "所有日期",
+        allDays: "打开日历",
         noMoreToday: "今天没有其他日程了",
         moreToday: "{count, plural, one {今天还有 # 项} other {今天还有 # 项}}",
         asOf: "截至 {time}",

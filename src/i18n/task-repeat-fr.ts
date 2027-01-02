@@ -9,6 +9,8 @@ export const taskRepeatFr: typeof taskRepeatEn = {
     monthly: "Mois",
     onDays: "Ces jours-là",
     onDay: "Le jour",
+    dayValue: "{day}",
+    pauseSwitch: "Suspendre",
     createIt: "La créer",
     onThatDay: "Le jour même",
     daysBefore: "{count, plural, one {# jour avant} other {# jours avant}}",
