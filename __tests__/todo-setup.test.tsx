@@ -199,10 +199,10 @@ test("it is paused and deleted here, the made to-dos stay", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
     const server = withRepeat();
     await show(<RepeatScreen id={7} />, server);
-    await fireEvent(screen.getByRole("switch", { name: "Paused" }), "valueChange", true);
+    await fireEvent(screen.getByRole("switch", { name: "Pause" }), "valueChange", true);
     await press("Save");
     await waitFor(() => expect(server.schedules[0]).toMatchObject({ isActive: false }));
-    await press("Delete repeating to-do");
+    await press("Stop repeating");
     await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
     await waitFor(() => expect(server.schedules).toEqual([]));
     alert.mockRestore();
