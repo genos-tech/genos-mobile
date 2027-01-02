@@ -379,7 +379,7 @@ export function ProjectScreen({ id, onReady }: { id: number; onReady?: () => voi
                                     options={[
                                         { value: "tasks", label: t.tasks.plan.tasks },
                                         { value: "milestones", label: t.tasks.plan.milestones },
-                                        ...(sprinting
+                                        ...(sprinting || chosen === "sprint"
                                             ? [
                                                   {
                                                       value: "sprint" as const,

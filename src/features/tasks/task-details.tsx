@@ -18,7 +18,7 @@ import type { TaskPage } from "@shared/task-server";
 import { taskRuleWords } from "./repeat-words";
 import { EffortDot, effortName, PriorityBars, priorityName } from "./status";
 import { TagChips } from "./tag-chip";
-import { useCustomFields } from "./use-custom-fields";
+import type { useCustomFields } from "./use-custom-fields";
 import { useEdits } from "./use-edits";
 import { type Relation, useRelations } from "./use-relations";
 import { useOpenRepeat } from "./use-repeat-sheet";
@@ -34,8 +34,11 @@ const RELATION_ICON: Record<Relation, SymbolViewProps["name"]> = {
 export function TaskDetails({
     page: { task, statuses },
     more: own,
+    custom,
 }: {
     page: TaskPage;
+    /** The fields a project added. */
+    custom: ReturnType<typeof useCustomFields>;
     /** What this person has set on it. */
     more: ReturnType<typeof useTaskActions>["rows"];
 }) {
@@ -47,7 +50,6 @@ export function TaskDetails({
     const edit = useEdits({ task, statuses });
     const openRepeat = useOpenRepeat(task, edit);
     const relations = useRelations(task);
-    const custom = useCustomFields(task);
     const { repeat } = task;
     const earlier = openRepeat ? repeat?.earlierOpen : null;
     // In the words a due date has, without its warning colours: a start is never late.

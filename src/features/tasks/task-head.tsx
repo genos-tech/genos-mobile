@@ -7,6 +7,7 @@ import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { Menu } from "@/components/menu";
 import { Press } from "@/components/press";
@@ -14,7 +15,6 @@ import { spokenActions } from "@/components/swipe";
 import { ThemedText } from "@/components/themed-text";
 import { RequestCard } from "@/features/inbox/request-card";
 import { useChatNames, useInbox, useRequestActions } from "@/features/inbox/use-inbox";
-import { Face } from "@/features/people/face";
 import { openPerson } from "@/features/people/open-person";
 import { Check } from "@/features/todos/check";
 import { useMessages } from "@/i18n";
@@ -28,7 +28,7 @@ import type { TaskPage } from "@shared/task-server";
 
 import { Bar } from "./plan-rows";
 import { openProject } from "./project-line";
-import { dueText, StatusPill, statusWord, tintOf } from "./status";
+import { dueText, STATUS, StatusPill, statusWord, tintOf } from "./status";
 import { TitleRow } from "./title-row";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
@@ -87,7 +87,12 @@ export function TaskHead({ page: { task, statuses, done } }: { page: TaskPage })
                     {/* Not for a milestone: that would finish everything under it with one tap. */}
                     {task.isMilestone ? null : (
                         <Check
-                            done={finished}
+                            done={task.status === "Closed"}
+                            symbol={
+                                task.status === "Rejected"
+                                    ? { name: STATUS.Rejected.icon, color: colors.rejected }
+                                    : undefined
+                            }
                             size={CIRCLE * scale}
                             label={`${finished ? t.swipe.reopen : t.swipe.close}: ${task.title}`}
                             onPress={() => act(task, finished ? "reopen" : "close")}
@@ -126,7 +131,7 @@ export function TaskHead({ page: { task, statuses, done } }: { page: TaskPage })
                         quiet={!name}
                         mark={
                             name ? (
-                                <Face name={name} size={24 * scale} userId={person?.userId} />
+                                <Avatar name={name} size={24 * scale} userId={person?.userId} />
                             ) : (
                                 <Mark icon="person.crop.circle.dashed" />
                             )
@@ -223,6 +228,7 @@ function Questions({ taskId }: { taskId: string }) {
                     draft={state?.drafts[request.entry.key] ?? ""}
                     offline={!!state?.offline}
                     actions={actions}
+                    here
                 />
             ))}
         </View>

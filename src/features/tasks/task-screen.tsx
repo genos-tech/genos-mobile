@@ -74,6 +74,7 @@ import { TaskHead } from "./task-head";
 import { useTaskActions } from "./use-task-actions";
 import { useAttach } from "./use-attach";
 import { useCommentActions } from "./use-comment-actions";
+import { useCustomFields } from "./use-custom-fields";
 import { useEditDescription } from "./use-description";
 import { useEdits } from "./use-edits";
 import { useFolds } from "./use-folds";
@@ -291,12 +292,22 @@ export function TaskScreen({
 
     /** What was just written is the last one, once it is in the list. */
     const wrote = useRef(false);
+    /** How much of the end of the list the field for comments covers. */
+    const under = useRef(0);
+    const open = useRef(detailsOpen);
+    useEffect(() => {
+        open.current = detailsOpen;
+    }, [detailsOpen]);
     const count = value?.comments.length;
     useEffect(() => {
         if (!wrote.current) return;
         wrote.current = false;
-        // "All details" stands under the comments: what was written ends where it begins.
-        const timer = setTimeout(() => goTo("details", 1), TRY_AGAIN_MS);
+        const timer = setTimeout(() => {
+            // Closed, "All details" is the last row. Open, what was written ends where it begins.
+            const index = latest.current.findIndex((row) => row.key === "details");
+            if (!open.current || index < 0) return list.current?.scrollToEnd();
+            list.current?.scrollToIndex({ index, viewPosition: 1, viewOffset: -under.current });
+        }, TRY_AGAIN_MS);
         return () => clearTimeout(timer);
     }, [count]);
 
@@ -310,6 +321,8 @@ export function TaskScreen({
     };
 
     const actions = useTaskActions(task);
+    // Read when the page opens: "All details" may be opened without a connection.
+    const custom = useCustomFields(task);
     const milestone = task?.isMilestone && task.milestoneId !== null ? task : null;
     useFreshFavorites(!!milestone);
     const star = useStar(
@@ -458,7 +471,11 @@ export function TaskScreen({
                                         onToggle={() => setDetailsOpen(!item.details)}
                                     />
                                 ) : "fields" in item ? (
-                                    <TaskDetails page={item.fields} more={actions.rows} />
+                                    <TaskDetails
+                                        page={item.fields}
+                                        more={actions.rows}
+                                        custom={custom}
+                                    />
                                 ) : "note" in item ? (
                                     <ThemedText
                                         variant="secondary"
@@ -524,6 +541,7 @@ export function TaskScreen({
                             keyboardDismissMode="interactive"
                             keyboardShouldPersistTaps="handled"
                             contentContainerStyle={{ paddingBottom: covered + spacing.md }}
+                            onContentSizeChange={() => (under.current = covered)}
                             refreshControl={
                                 <RefreshControl
                                     refreshing={pulled}

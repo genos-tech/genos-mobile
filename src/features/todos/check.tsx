@@ -1,4 +1,5 @@
-import type { ViewStyle } from "react-native";
+import type { SymbolViewProps } from "expo-symbols";
+import type { ColorValue, ViewStyle } from "react-native";
 import { Pressable } from "react-native";
 
 import { ChangingSymbol } from "@/components/moves";
@@ -11,7 +12,10 @@ export function Check({
     label,
     style,
     onPress,
+    symbol,
 }: {
+    /** Drawn in place of the circle, for a task that is finished and not done. */
+    symbol?: { name: SymbolViewProps["name"]; color: ColorValue };
     done: boolean;
     size: number;
     label: string;
@@ -27,8 +31,8 @@ export function Check({
             style={({ pressed }) => [style, { opacity: pressed ? 0.5 : 1 }]}
         >
             <ChangingSymbol
-                name={done ? icons.doneFilled : "circle"}
-                tintColor={done ? colors.ok : colors.textTertiary}
+                name={symbol?.name ?? (done ? icons.doneFilled : "circle")}
+                tintColor={symbol?.color ?? (done ? colors.ok : colors.textTertiary)}
                 size={size}
             />
         </Pressable>
