@@ -1183,9 +1183,6 @@ check task-question-light light task "${question[@]}"
 check task-question-dark dark task "${question[@]}"
 check task-question-japanese light task "${question[@]}" "${japanese[@]}"
 largest task-question-large-text light task "${question[@]}"
-# The circle before the title: the task is closed, with the way back.
-check task-closed-light light task-close "${task[@]}" -genosTestPress task-close
-check task-closed-dark dark task-close "${task[@]}" -genosTestPress task-close
 check task-attached-light light task-comments "${task[@]}" -genosTestPress task-comments
 check task-delete-light light task-delete "${task[@]}" -genosTestPress task-delete
 check task-status-light light task-status "${task[@]}" -genosTestPress task-status

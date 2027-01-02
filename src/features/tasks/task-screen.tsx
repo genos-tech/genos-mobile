@@ -188,7 +188,8 @@ export function TaskScreen({
                       {
                           key: "children",
                           heading: task.isMilestone ? t.tasks.inMilestone : t.tasks.subTasks,
-                          count: `${done.closed}/${done.total}`,
+                          // A milestone's head says how much is done, just above.
+                          count: task.isMilestone ? 0 : `${done.closed}/${done.total}`,
                       },
                   ]
                 : []),
