@@ -68,7 +68,7 @@ final class TouchTests: LaunchingTestCase {
         back()
         line(.note).tap()
         XCTAssertTrue(message.waitForNonExistence(timeout: 15), "a note")
-        XCTAssertFalse(app.navigationBars["Thread"].exists, "a note")
+        XCTAssertFalse(app.navigationBars["Replies"].exists, "a note")
     }
 
     func testAPictureOpensThePerson() {
@@ -115,7 +115,7 @@ final class TouchTests: LaunchingTestCase {
         openChat()
         // Beside the words is the message itself.
         line(.person).withOffset(CGVector(dx: 250, dy: 0)).tap()
-        expect("Thread", "the thread")
+        expect("Replies", "the thread")
         line(.person).tap()
         expect("Profile", "a person in a thread")
     }

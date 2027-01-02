@@ -558,7 +558,7 @@ test("only a safe address in a message can be tapped", async () => {
         { name: "open-0", label: "Open site" },
         { name: "open-1", label: "Open task" },
         { name: "open-2", label: "Profile" },
-        { name: "open-3", label: "Reply in thread" },
+        { name: "open-3", label: "Reply" },
         { name: "open-4", label: "Message actions" },
     ]);
 });
@@ -724,14 +724,14 @@ test("the menu of a message has what this person can do with it", async () => {
     // Without pins, the link is the only rare thing, and stands in the menu itself.
     const end = ["Ask Genos", "Keep for later…", "Copy link"];
     const kept = ["Flag for later", "Remind me…", "Add to To-Do", "Create task"];
-    expect(await offered("Text 1")).toEqual({ first: ["Reply in thread", "Copy", ...end], kept });
+    expect(await offered("Text 1")).toEqual({ first: ["Reply", "Copy", ...end], kept });
     expect(await offered("Text 2")).toEqual({
-        first: ["Reply in thread", "Copy", "Edit", ...end, "Delete"],
+        first: ["Reply", "Copy", "Edit", ...end, "Delete"],
         kept,
     });
     // Others have answered it.
     expect(await offered("Text 3")).toEqual({
-        first: ["Reply in thread", "Copy", "Edit", ...end],
+        first: ["Reply", "Copy", "Edit", ...end],
         kept,
     });
     // It is a task already.
@@ -747,7 +747,7 @@ test("pin and the link are behind “More…”, and back leads to the first men
     await show();
     await openMenu("Text 1");
     const first = names();
-    expect(first).toEqual(["Reply in thread", "Copy", "Ask Genos", "Keep for later…", "More…"]);
+    expect(first).toEqual(["Reply", "Copy", "Ask Genos", "Keep for later…", "More…"]);
     await openGroup("More…");
     expect(names()).toEqual(["Back, More…", "Copy link", "Pin for everyone"]);
     await fireEvent.press(choice("Back, More…")!);
@@ -849,7 +849,7 @@ test("a message opens in quick capture with its words and the way back to it", a
         kind: "todo",
         text: "Text 1",
         source: {
-            from: "From DM",
+            from: "From a chat",
             href: "https://genosai.dev/workspace/chat/dm/c1/message/m00001",
         },
     });
@@ -867,7 +867,7 @@ test("a tap opens the thread, and a reply sent to the chat opens the one it is i
     await fireEvent.press(screen.getByText("Text 2"));
     expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00009");
     await openMenu("Text 1");
-    await pick("Reply in thread");
+    await pick("Reply");
     expect(mockRouter.push).toHaveBeenLastCalledWith("/chat/c1/thread/m00001");
 });
 
@@ -1186,9 +1186,9 @@ describe("what belongs to a thread", () => {
     const PREFERENCES = "/api/v2/user/notification-preferences/";
     const other = { target_type: "thread", target_id: "m9", chat_type: 1, label: "x" };
     const nothing = { [TASK]: {}, [NOTE]: [], [PREFERENCES]: { muted_targets: [other] } };
-    const offers = () => menuChoices("Thread options");
+    const offers = () => menuChoices("Reply options");
     const choose = async (name: string) => {
-        await chooseFrom("Thread options", name);
+        await chooseFrom("Reply options", name);
         await settle();
     };
     const open = async (
@@ -1373,7 +1373,7 @@ test("a thread: the message, its replies from the oldest on, and an answer", asy
     await fireEvent.press(screen.getByText("Text 2"));
     await settle();
     expect(choice("Copy")).toBeOnTheScreen();
-    expect(choice("Reply in thread")).toBeNull();
+    expect(choice("Reply")).toBeNull();
 });
 
 test("a reply can also be sent to the chat, once", async () => {
@@ -1908,7 +1908,7 @@ test("an archived chat has its name, says that it is only to be read, and where 
     // What a message says can be taken along; nothing in it can be changed.
     await openMenu("Text 1");
     expect(choice("Copy")).toBeOnTheScreen();
-    for (const name of ["Reply in thread", "Edit", "Delete"]) expect(choice(name)).toBeNull();
+    for (const name of ["Reply", "Edit", "Delete"]) expect(choice(name)).toBeNull();
     expect(screen.queryByRole("button", { name: "More reactions" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Close" }));
     await menuGone();
@@ -2530,7 +2530,7 @@ test("in an archived chat a message's link is copied and it is reported, and not
     for (const name of ["Copy", "Copy link", "Report message"]) {
         expect(choice(name)).toBeOnTheScreen();
     }
-    for (const name of ["Reply in thread", "Pin for everyone"]) expect(choice(name)).toBeNull();
+    for (const name of ["Reply", "Pin for everyone"]) expect(choice(name)).toBeNull();
     await pick("Copy link");
     expect(screen.getByText("Link copied")).toBeOnTheScreen();
 });

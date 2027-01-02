@@ -102,7 +102,7 @@ export const en = {
         filters: {
             all: "All",
             unread: "Unread",
-            direct: "DMs",
+            direct: "People",
             groups: "Groups",
             projects: "Projects",
         },
@@ -155,7 +155,7 @@ export const en = {
         inChat: "Search this chat",
         chats: "Chats",
         messages: "Messages",
-        inThread: "In a thread",
+        inThread: "In a reply",
         showAll: "Show all {count} chats",
         found: "{count, plural, one {# result} other {# results}}",
         none: "Nothing found for “{query}”",
@@ -381,7 +381,7 @@ export const en = {
             said: {
                 mentioned: "{name} mentioned you",
                 mentionedIn: "{name} mentioned you in {place}",
-                replied: "{name} replied to your thread",
+                replied: "{name} replied to your message",
                 commented: "{name} commented on {place}",
                 yourApp: "Your AI app",
                 reacted: "{name} reacted {emoji} to your message",
@@ -569,14 +569,14 @@ export const en = {
             failed: { title: "Couldn’t load this message", body: "Genos didn’t answer." },
         },
         thread: {
-            title: "Thread",
-            reply: "Reply in thread",
+            title: "Replies",
+            reply: "Reply",
             replies: "{count, plural, one {# reply} other {# replies}}",
             last: "Last at {time}",
             none: "No replies yet",
             notSent: "A reply was not sent",
             olderFailed: "Couldn’t load older replies",
-            menu: "Thread options",
+            menu: "Reply options",
             openTask: "Open task",
             createTask: "Create task",
             openNote: "Open note",
@@ -584,7 +584,7 @@ export const en = {
             /** Under "Create note". */
             noteFor: "Everyone in this chat can open it",
             /** A new note's title when the message has no words. */
-            noteTitle: "Note on a thread",
+            noteTitle: "Note on a message",
             untitled: "Untitled",
             noteFailed: {
                 title: "The note was not made",
@@ -594,7 +594,7 @@ export const en = {
             },
             failed: { title: "Couldn’t load the replies", body: "Genos didn’t answer." },
             gone: {
-                title: "This thread isn’t available",
+                title: "These replies aren’t available",
                 body: "Its message was deleted, or you are no longer in the chat.",
             },
         },
@@ -654,12 +654,12 @@ export const en = {
         messageFrom: "Message from {name}",
         /** Written before the link to a message, in a to-do, a task or a note. */
         source: {
-            direct: "From DM",
-            directThread: "From DM thread",
-            group: "From GM",
-            groupThread: "From GM thread",
-            people: "From multi-user DM",
-            peopleThread: "From multi-user DM thread",
+            direct: "From a chat",
+            directThread: "From a reply in a chat",
+            group: "From a group chat",
+            groupThread: "From a reply in a group chat",
+            people: "From a chat with several people",
+            peopleThread: "From a reply in a chat with several people",
             project: "From project chat",
             task: "From task",
             taskComment: "From task comment",
@@ -902,7 +902,7 @@ export const en = {
         reminder: "Reminder",
         reminds: "Genos sends you a notification about this task.",
         openNote: "Open note",
-        openThread: "Open thread",
+        openThread: "Open replies",
         history: "History",
         noChanges: "Nothing has changed yet",
         changes: {
@@ -1234,7 +1234,7 @@ export const en = {
             direct: "Direct message",
             group: "Group chat",
             projectChat: "Project chat",
-            thread: "Thread",
+            thread: "Replies",
             note: "Note",
             todo: "To-Do",
             event: "Calendar event",
@@ -1395,10 +1395,10 @@ export const en = {
                 },
             },
             thread: {
-                chip: "About this thread",
-                title: "Ask about this thread",
+                chip: "About these replies",
+                title: "Ask about these replies",
                 ideas: {
-                    summary: "Summarize this thread",
+                    summary: "Summarize these replies",
                     decided: "What was decided?",
                     open: "What is still open?",
                 },

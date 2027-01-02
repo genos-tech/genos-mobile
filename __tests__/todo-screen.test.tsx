@@ -371,9 +371,10 @@ describe("what a row offers", () => {
         const href = "https://genosai.dev/workspace/chat/gm/c1/message/9";
         server.rows[0]!.notes = bodyOf({ text: "Print", source: { href, from: "From GM" } });
         await show(server);
-        const name = "Print tickets. From GM";
+        // The web's short word is said in full.
+        const name = "Print tickets. From a group chat";
         expect(await screen.findByRole("button", { name })).toBeOnTheScreen();
-        await fireEvent.press(screen.getByText("From GM"));
+        await fireEvent.press(screen.getByText("From a group chat"));
         expect(mockPush).toHaveBeenLastCalledWith("/chat/c1?messageId=9");
         expect(offered(name)).toContain("Open message");
         await choose(name, "source");

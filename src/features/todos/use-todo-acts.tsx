@@ -39,11 +39,13 @@ export const sourceKind = (t: Messages, { link }: TodoSource) =>
         : { icon: "bubble.left" as const, action: t.todos.openMessage };
 
 /**
- * Where a to-do came from, as a person reads it. The web writes "From DM" into the to-do's notes,
- * which means nothing to somebody who does not know the short word.
+ * Where a to-do came from, as a person reads it. The web writes "From DM" or "From GM" into the
+ * to-do's notes, which mean nothing to somebody who does not know the short words.
  */
-export const sourceName = (t: Messages, { from }: TodoSource) =>
-    /^From (multi-user )?DM\b/.test(from) ? t.todos.fromChat : from;
+export const sourceName = (t: Messages, { from }: TodoSource) => {
+    if (/^From (multi-user )?DM\b/.test(from)) return t.todos.fromChat;
+    return /^From GM\b/.test(from) ? t.chat.source.group : from;
+};
 
 const inDays = (now: number, days: number) => {
     const day = new Date(now);

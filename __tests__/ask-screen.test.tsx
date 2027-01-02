@@ -453,11 +453,11 @@ describe("about a thing, and after the answer", () => {
     test("a thread stands over the field, with questions about it", async () => {
         const { ask, server } = await open();
         await act(() => ask.about(thread));
-        expect(screen.getByText("Ask about this thread")).toBeOnTheScreen();
-        await fireEvent.press(button("Summarize this thread"));
-        expect(field()).toHaveDisplayValue("Summarize this thread");
+        expect(screen.getByText("Ask about these replies")).toBeOnTheScreen();
+        await fireEvent.press(button("Summarize these replies"));
+        expect(field()).toHaveDisplayValue("Summarize these replies");
         expect(server.asked).toHaveLength(0);
-        await fireEvent.press(button("About this thread. Ask about everything"));
+        await fireEvent.press(button("About these replies. Ask about everything"));
         expect(ask.get().about).toBeNull();
     });
 

@@ -300,7 +300,7 @@ test("a question opens its task, a request its note, a reply its thread", async 
     await setup(server);
     await fireEvent.press(button(/^Which paper width/));
     await fireEvent.press(button(/^Clara Jensen wants/));
-    await fireEvent.press(button(/^New\. Ben Okafor replied to your thread/));
+    await fireEvent.press(button(/^New\. Ben Okafor replied to your message/));
     expect(mockRouter.push.mock.calls).toEqual([
         ["/task/198?commentId=31"],
         ["/note/7?kind=personal"],

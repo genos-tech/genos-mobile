@@ -47,7 +47,7 @@ test("a mention names the chat, and opens it", () => {
 
 test("a reply opens its thread; a comment opens its task at the comment", () => {
     const reply = activity("a", { activityType: 1, message: message(thread) });
-    expect(says(reply)).toBe("Ben Okafor replied to your thread");
+    expect(says(reply)).toBe("Ben Okafor replied to your message");
     expect(row(reply).target).toEqual({ thread: { chatId: "c1", rootId: "root" } });
 
     const comment = activity("a", {
