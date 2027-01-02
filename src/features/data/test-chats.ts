@@ -9,6 +9,7 @@ import { Settings } from "react-native";
 import { COMPARED } from "@/features/chat/field-samples";
 import { testQuery } from "@/platform/simulator-check";
 import { afterTestPress } from "@/platform/test-press";
+import { testAskMessages } from "./test-chat-asks";
 import type { Capture } from "@shared/capture";
 import { compose } from "@shared/compose";
 import { type Chat, ChatKind, type ChatListStore, type Chats } from "@shared/chats";
@@ -1057,6 +1058,13 @@ export async function fillWithTestChats(
             ),
         },
     });
+    if (Settings.get("genosTestChatAsks")) {
+        await store.applyDelta(channelId, "main", {
+            server_time: new Date(now).toISOString(),
+            data: { messages: testAskMessages(channelId, userId, now) },
+        });
+        return;
+    }
     const [refused, waiting] = UNSENT[language];
     const write = async (id: string, text: string, ago: number) => {
         // There already when the app is opened again.

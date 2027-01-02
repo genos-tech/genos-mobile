@@ -927,6 +927,9 @@ export const hi: Messages = {
             done: "पूरा चिह्नित करें",
             cancel: "अनुरोध रद्द करें",
             again: "फिर से कहें",
+            chatHint: "आपका जो भी AI ऐप यह चैट पढ़े",
+            actions: "आपके अनुरोध के विकल्प",
+            failed: "सहेजा नहीं गया। फिर कोशिश करें।",
         },
         commentMenu: {
             editing: "टिप्पणी संपादित करें",

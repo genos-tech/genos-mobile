@@ -89,6 +89,7 @@ features/chat/use-thread-links links.mute
 features/inbox/inbox-screen inbox.mark inbox.markAll inbox.takeBack
 features/inbox/use-inbox inbox.answer inbox.decide
 features/notes/use-note-favorites does.star
+features/chat/chat-ask-line data.chatAsks.act
 features/tasks/use-comment-actions tasks.react tasks.deleteComment tasks.askAct data.flags.flag data.flags.unflag data.flags.complete
 features/tasks/use-edits tasks.change
 features/tasks/use-task-actions server.mute

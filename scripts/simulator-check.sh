@@ -1164,6 +1164,13 @@ check task-ask-at-dark dark write "${task[@]}" -genosTestTask asks -genosTestPre
 check task-ask-at-japanese light write "${task[@]}" -genosTestTask asks -genosTestPress write \
     "${japanese[@]}"
 largest task-ask-at-large-text light write "${task[@]}" -genosTestTask asks -genosTestPress write
+# The same from a chat: the state lines and the result, what a tap on one offers (MIP-4345).
+chat_asks=("${chat[@]}" -genosTestChatAsks 1)
+check chat-asks-light light chat "${chat_asks[@]}"
+check chat-asks-dark dark chat "${chat_asks[@]}"
+check chat-asks-japanese light chat "${chat_asks[@]}" "${japanese[@]}"
+largest chat-asks-large-text light chat "${chat_asks[@]}"
+check chat-ask-menu-light light chat-ask-menu "${chat_asks[@]}" -genosTestPress chat-ask-menu
 check task-title-light light task-title "${task[@]}" -genosTestPress task-title
 check task-title-japanese light task-title "${task[@]}" "${japanese[@]}" -genosTestPress task-title
 largest task-title-large-text light task-title "${task[@]}" -genosTestPress task-title

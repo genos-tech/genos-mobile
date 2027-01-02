@@ -929,6 +929,9 @@ export const ar: Messages = {
             done: "وضع علامة منجز",
             cancel: "إلغاء الطلب",
             again: "اطلب مجددًا",
+            chatHint: "أيّ تطبيق من تطبيقاتك يقرأ هذه المحادثة",
+            actions: "خيارات طلبك",
+            failed: "لم يُحفظ. حاول مرة أخرى.",
         },
         commentMenu: {
             editing: "تعديل التعليق",

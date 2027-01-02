@@ -914,6 +914,9 @@ export const en = {
             done: "Mark done",
             cancel: "Cancel request",
             again: "Ask again",
+            chatHint: "Whichever of yours reads this chat",
+            actions: "Options for your request",
+            failed: "Not saved. Try again.",
         },
         commentMenu: {
             editing: "Edit comment",

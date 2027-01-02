@@ -36,7 +36,7 @@ export interface EditingComment {
     emoji: NamedPicture[];
 }
 
-const ASK_ICONS = {
+export const ASK_ICONS = {
     done: "checkmark.circle",
     cancel: "xmark.circle",
     again: "arrow.clockwise",

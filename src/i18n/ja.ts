@@ -918,6 +918,9 @@ export const ja: Messages = {
             done: "完了にする",
             cancel: "依頼を取り消す",
             again: "もう一度依頼",
+            chatHint: "このチャットを読んだあなたのAIアプリ",
+            actions: "依頼の操作",
+            failed: "保存できませんでした。もう一度お試しください。",
         },
         commentMenu: {
             editing: "コメントを編集",

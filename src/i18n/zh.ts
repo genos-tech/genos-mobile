@@ -925,6 +925,9 @@ export const zh: Messages = {
             done: "标记完成",
             cancel: "取消请求",
             again: "再次请求",
+            chatHint: "你的任一 AI 应用读到此聊天时处理",
+            actions: "请求的选项",
+            failed: "未保存，请重试。",
         },
         commentMenu: {
             editing: "编辑评论",

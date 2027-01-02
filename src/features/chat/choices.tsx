@@ -132,7 +132,11 @@ export function Choices({
             return {
                 key: `person:${choice.person.userId}`,
                 title: name,
-                detail: ai ? t.tasks.aiAsk.hint : choice.outside ? words.outside : "",
+                detail: ai
+                    ? (choice.person.detail ?? t.tasks.aiAsk.hint)
+                    : choice.outside
+                      ? words.outside
+                      : "",
                 label: format(t.chat.mention, { name }),
             };
         }

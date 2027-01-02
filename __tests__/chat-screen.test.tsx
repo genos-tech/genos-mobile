@@ -35,6 +35,7 @@ import { type Api, ApiError } from "@shared/api";
 import { createAppDrafts } from "@shared/app-drafts";
 import type { RefWords } from "@shared/body";
 import { createCapture } from "@shared/capture";
+import { createChatAsks } from "@shared/chat-asks";
 import { createFlags } from "@shared/flags";
 import { createChatProfiles } from "@shared/chat-profile";
 import { type Chat, createChats } from "@shared/chats";
@@ -340,6 +341,7 @@ async function setup(
     const data = {
         ...{ store, sync, chats, room, thread, search, rooms, reads, actions, people, outgoing },
         ...{ flags, capture, emoji, appDrafts, threadLinks },
+        chatAsks: createChatAsks({ api: null }),
         ...naming,
         userId: "me",
     };

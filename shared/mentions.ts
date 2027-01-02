@@ -3,6 +3,8 @@
 import { AI_APP_ID } from "./ai-asks";
 
 export interface Person {
+    /** A second line in the list of choices, when it is not a person of the chat. */
+    detail?: string;
     userId: string;
     name: string;
 }
