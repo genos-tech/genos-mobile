@@ -880,6 +880,17 @@ check inbox-swipe-japanese light inbox-swipe "${swiped[@]}" "${japanese[@]}"
 read_swiped=("${inbox[@]}" "${rows[@]}" -genosTestPress inbox-swipe-read)
 check inbox-swipe-read-light light inbox-swipe-read "${read_swiped[@]}"
 check inbox-swipe-read-japanese dark inbox-swipe-read "${read_swiped[@]}" "${japanese[@]}"
+# The activities by kind: the menu, one kind with a row, and one with none.
+check inbox-kinds-light light inbox-kinds "${inbox[@]}" -genosTestPress inbox-kinds
+check inbox-kinds-japanese dark inbox-kinds "${inbox[@]}" -genosTestPress inbox-kinds \
+    "${japanese[@]}"
+mentions=("${inbox[@]}" -genosTestPress inbox-kind-mention)
+check inbox-kind-light light inbox-kind-mention "${mentions[@]}"
+check inbox-kind-dark dark inbox-kind-mention "${mentions[@]}"
+check inbox-kind-japanese light inbox-kind-mention "${mentions[@]}" "${japanese[@]}"
+largest inbox-kind-large-text light inbox-kind-mention "${mentions[@]}"
+check inbox-kind-none-light light inbox-kind-reaction "${inbox[@]}" "${rows[@]}" \
+    -genosTestPress inbox-kind-reaction
 # What the person's AI apps do: the other view of the Inbox.
 agents=(-genosTestSession 1 -genosTestPath "/inbox?view=agents")
 # With an AI app connected, the Inbox opens on it by itself.

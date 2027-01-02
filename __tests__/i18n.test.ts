@@ -52,6 +52,7 @@ const SAME: Record<string, string[]> = {
         "Huddles",
     ],
     fr: [
+        "Mentions",
         "Huddles",
         "Standard (720p)",
         "30 minutes",

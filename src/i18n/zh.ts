@@ -275,6 +275,22 @@ export const zh: Messages = {
             all: "全部",
             unread: "未读",
         },
+        kinds: {
+            button: "筛选",
+            all: "全部类型",
+            mention: "提及",
+            comment: "评论和回复",
+            assigned: "分配给你的任务",
+            reaction: "回应",
+            showAll: "显示全部类型",
+            markShown: "全部标记为完成（{count}）",
+            none: {
+                mention: "没有提及",
+                comment: "没有评论或回复",
+                assigned: "没有分配给你的任务",
+                reaction: "没有回应",
+            },
+        },
         nothingUnread: {
             title: "没有未读内容",
             body: "这里的内容你都看过了。",

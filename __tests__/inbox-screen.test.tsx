@@ -3,6 +3,7 @@ import * as Localization from "expo-localization";
 import { AccessibilityInfo, Alert, Linking } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 
+import { choices } from "@/features/choices/choices";
 import { type DataState, retryData, useDataState } from "@/features/data/data";
 import { InboxScreen } from "@/features/inbox/inbox-screen";
 import { MIN_TOUCH } from "@/theme";
@@ -17,6 +18,7 @@ import {
     stopInboxes,
     testInbox,
 } from "./helpers/inbox";
+import { chooseFrom, menuChoices } from "./helpers/menu";
 import { swipe } from "./helpers/swipes";
 
 jest.mock("react-native-keyboard-controller", () => {
@@ -558,4 +560,106 @@ test("a report opens in the app, not in the browser", async () => {
     await setup(server);
     await fireEvent.press(button(/^New\. Morning report/));
     expect(mockRouter.push.mock.calls).toEqual([["/genos-report/item%3A1"]]);
+});
+
+/** A mention, a comment and a task given, besides the requests and a reminder. */
+function ofEveryKind() {
+    const server = full();
+    const words = (text: string) => ({
+        message: {
+            ...(activity("x").message as object),
+            id: `m-${text}`,
+            bodyText: text,
+            body: [],
+        },
+    });
+    server.activities = [
+        activity("a"),
+        activity("c", { activityType: 1, ...words("A comment") }),
+        activity("g", { meta: { taskAssign: true }, ...words("A task") }),
+        activity("h", { meta: { taskAssign: true }, isRead: true, ...words("An old task") }),
+    ];
+    return server;
+}
+const shown = (words: RegExp) => screen.queryByRole("button", { name: words });
+
+test("one kind shows only its rows, says so, and one tap takes it off", async () => {
+    await setup(ofEveryKind());
+    expect(menuChoices("Filter")).toEqual([
+        "Everything",
+        "Mentions",
+        "Comments and replies",
+        "Tasks given to you",
+        "Reactions",
+    ]);
+    await chooseFrom("Filter", "Tasks given to you");
+    expect(shown(/A task/)).toBeOnTheScreen();
+    expect(shown(/An old task/)).toBeOnTheScreen();
+    expect(shown(/Words of a/)).toBeNull();
+    expect(shown(/A comment/)).toBeNull();
+    expect(shown(/^(New\. )?Reminder for this to-do/)).toBeNull();
+    // A request waits for an answer: no kind hides it.
+    expect(button("80 mm")).toBeOnTheScreen();
+    // Unread still narrows on top of it.
+    await fireEvent.press(button("Unread"));
+    expect(shown(/A task/)).toBeOnTheScreen();
+    expect(shown(/An old task/)).toBeNull();
+    await fireEvent.press(button("All"));
+    await fireEvent.press(button("Tasks given to you. Show everything"));
+    expect(shown(/Words of a/)).toBeOnTheScreen();
+    expect(shown(/^(New\. )?Reminder for this to-do/)).toBeOnTheScreen();
+});
+
+test("mark all with a kind on says how many, and marks only those", async () => {
+    const { inbox } = await setup(ofEveryKind());
+    const unread = inbox.get().unread;
+    await chooseFrom("Filter", "Tasks given to you");
+    await fireEvent.press(button("Mark all as done (1)"));
+    await after(() => inbox.get().unread === unread - 1);
+    expect(mockOffered).toHaveBeenCalledWith("1 marked done", expect.any(Function));
+    expect(
+        inbox
+            .get()
+            .activities.filter((one) => one.read)
+            .map((one) => one.entry.key)
+            .sort()
+    ).toEqual(["feed:g", "feed:h"]);
+    await chooseFrom("Filter", "Everything");
+    expect(button("Mark all as done")).toBeOnTheScreen();
+});
+
+test("a kind with nothing in it says so, under the requests too, and leads back", async () => {
+    await setup(ofEveryKind());
+    await chooseFrom("Filter", "Reactions");
+    expect(screen.getByText("No reactions")).toBeOnTheScreen();
+    expect(button("80 mm")).toBeOnTheScreen();
+    await fireEvent.press(button("Show everything"));
+    expect(shown(/Words of a/)).toBeOnTheScreen();
+    expect(screen.queryByText("No reactions")).toBeNull();
+});
+
+test("the chosen kind is kept, and alone in the list it says when it is empty", async () => {
+    const server = new FakeServer();
+    server.activities = [activity("a")];
+    await setup(server);
+    await chooseFrom("Filter", "Mentions");
+    expect(choices.get().inboxKind).toBe("mention");
+    await chooseFrom("Filter", "Comments and replies");
+    expect(screen.getByText("No comments or replies")).toBeOnTheScreen();
+    await fireEvent.press(button("Show everything"));
+    expect(choices.get().inboxKind).toBe("all");
+});
+
+test("with only the unread, a kind without one names the kind and claims nothing more", async () => {
+    const server = new FakeServer();
+    server.activities = [activity("a", { isRead: true }), activity("c", { activityType: 1 })];
+    await setup(server);
+    await chooseFrom("Filter", "Mentions");
+    await fireEvent.press(button("Unread"));
+    expect(screen.getByRole("header", { name: "Mentions" })).toBeOnTheScreen();
+    expect(screen.getByText("Nothing unread")).toBeOnTheScreen();
+    expect(screen.queryByText("You’ve seen everything here.")).toBeNull();
+    await fireEvent.press(button("Show all"));
+    expect(button(/Words of a/)).toBeOnTheScreen();
+    await fireEvent.press(button("Mentions. Show everything"));
 });

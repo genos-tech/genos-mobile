@@ -1,5 +1,5 @@
 import { Stack } from "expo-router";
-import { View } from "react-native";
+import { type ColorValue, View } from "react-native";
 
 import { LineSymbol } from "@/components/line-symbol";
 import { Press } from "@/components/press";
@@ -96,7 +96,7 @@ export function Chip({
 }: {
     name: string;
     /** The colors of what it shows, such as a tag. Otherwise it is grey. */
-    tint?: { ground: string; words: string };
+    tint?: { ground: ColorValue; words: ColorValue };
     /** What a tap does, for a screen reader. */
     back: string;
     onClear: () => void;

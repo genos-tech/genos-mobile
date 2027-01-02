@@ -266,6 +266,22 @@ export const ja: Messages = {
         markAll: "すべて完了にする",
         markedAll: "{count}件を完了にしました",
         filters: { all: "すべて", unread: "未読" },
+        kinds: {
+            button: "絞り込み",
+            all: "すべての種類",
+            mention: "メンション",
+            comment: "コメントと返信",
+            assigned: "あなたに割り当てられたタスク",
+            reaction: "リアクション",
+            showAll: "すべての種類を表示",
+            markShown: "すべて完了にする（{count}件）",
+            none: {
+                mention: "メンションはありません",
+                comment: "コメントや返信はありません",
+                assigned: "割り当てられたタスクはありません",
+                reaction: "リアクションはありません",
+            },
+        },
         nothingUnread: {
             title: "未読はありません",
             body: "ここにあるものはすべて確認済みです。",

@@ -8,6 +8,7 @@
  * tag is still there is for the screen that shows it to say.
  */
 import type { ChatFilter } from "./chat-row";
+import { ACTIVITY_KINDS, type ActivityKind } from "./inbox";
 import { isSection, type Section } from "./notes";
 import type { TaskFilter } from "./task-list";
 import type { TagFilter } from "./todo-list";
@@ -18,6 +19,8 @@ export type TabName = (typeof TAB_NAMES)[number];
 export const PARTS = ["todo", "mine", "projects"] as const;
 export type Part = (typeof PARTS)[number];
 export type InboxFilter = "all" | "unread";
+/** "all": every kind of activity. */
+export type InboxKind = "all" | ActivityKind;
 /** The parts of a project's page. */
 export const PROJECT_PARTS = ["tasks", "milestones", "sprint"] as const;
 export type ProjectPart = (typeof PROJECT_PARTS)[number];
@@ -43,6 +46,7 @@ export interface Choices {
     part: Part;
     chatFilter: ChatFilter;
     inboxFilter: InboxFilter;
+    inboxKind: InboxKind;
     myTasks: TaskFilter;
     /** By `projectKey`, the one set last at the end; only those that are narrowed. */
     projectFilters: Readonly<Record<string, TaskFilter>>;
@@ -67,6 +71,7 @@ export const NEW_CHOICES: Choices = {
     part: "todo",
     chatFilter: "all",
     inboxFilter: "all",
+    inboxKind: "all",
     myTasks: "all",
     projectFilters: {},
     projectViews: {},
@@ -161,6 +166,7 @@ const READ: { [K in keyof Choices]: Read<Choices[K]> } = {
     part: oneOf(PARTS),
     chatFilter: oneOf<ChatFilter>(CHAT_FILTERS),
     inboxFilter: oneOf<InboxFilter>(["all", "unread"]),
+    inboxKind: oneOf<InboxKind>(["all", ...ACTIVITY_KINDS]),
     myTasks: taskFilter,
     projectFilters: (value) => eachOf(value, taskFilter),
     projectViews: (value) =>

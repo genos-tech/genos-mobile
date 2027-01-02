@@ -276,6 +276,22 @@ export const fr: Messages = {
             all: "Tout",
             unread: "Non lus",
         },
+        kinds: {
+            button: "Filtrer",
+            all: "Tous les types",
+            mention: "Mentions",
+            comment: "Commentaires et réponses",
+            assigned: "Tâches qui vous sont assignées",
+            reaction: "Réactions",
+            showAll: "Afficher tous les types",
+            markShown: "Tout marquer comme terminé ({count})",
+            none: {
+                mention: "Aucune mention",
+                comment: "Aucun commentaire ni réponse",
+                assigned: "Aucune tâche ne vous est assignée",
+                reaction: "Aucune réaction",
+            },
+        },
         nothingUnread: {
             title: "Rien de non lu",
             body: "Vous avez tout vu.",

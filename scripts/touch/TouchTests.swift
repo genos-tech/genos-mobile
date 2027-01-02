@@ -172,9 +172,15 @@ final class TouchTests: LaunchingTestCase {
             .firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 90), "the read row")
         sleep(2)
+        // The chip over the list has the same word.
+        let unread = app.buttons.matching(NSPredicate(format: "label == 'Unread'"))
+        let before = unread.count
         row.press(forDuration: 1)
         sleep(2)
         picture("inbox-read-held")
+        XCTAssertTrue(
+            app.collectionViews.buttons["Unread"].exists || unread.count > before,
+            "the menu of the held row")
     }
 
     func button(_ part: String) -> XCUIElement {
