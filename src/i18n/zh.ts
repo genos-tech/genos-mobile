@@ -1913,15 +1913,13 @@ export const zh: Messages = {
             delete: {
                 open: "删除群组",
                 title: "删除此群组？",
-                body: "群组将对其中所有人消失。无论选择哪种方式，在此聊天中写的笔记都会保留。",
-                soft: "删除",
-                softHint: "对所有人隐藏该群组。不会擦除任何内容，因此仍可恢复。",
+                body: "群聊会从所有成员那里消失。内容不会被清除，因此可以恢复。在此聊天中写的笔记会保留。",
+                soft: "为所有人删除",
+                forGood: "永久删除…",
                 hard: "永久删除",
                 hardHint: "擦除此群组中的所有消息、回复、表情回应、置顶和文件。此操作无法撤销。",
                 confirm: "输入“{name}”即可删除",
-                /** The title, once the group’s name is known. */
                 named: "删除“{name}”？",
-                instead: "改为归档",
                 failed: "无法删除群组。请重试。",
             },
         },

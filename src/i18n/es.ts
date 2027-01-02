@@ -1940,17 +1940,14 @@ export const es: Messages = {
             delete: {
                 open: "Eliminar grupo",
                 title: "¿Eliminar este grupo?",
-                body: "El grupo desaparece para todos sus miembros. Las notas escritas en este chat se conservan en ambos casos.",
-                soft: "Eliminar",
-                softHint:
-                    "Oculta el grupo para todos. No se borra nada, así que aún se puede recuperar.",
+                body: "Desaparece para todos sus miembros. No se borra nada, así que se puede recuperar. Las notas escritas en este chat se conservan.",
+                soft: "Eliminar para todos",
+                forGood: "Eliminar definitivamente…",
                 hard: "Eliminar definitivamente",
                 hardHint:
                     "Borra todos los mensajes, respuestas, reacciones, fijados y archivos de este grupo. No se puede deshacer.",
                 confirm: "Escribe «{name}» para eliminarlo",
-                /** The title, once the group’s name is known. */
                 named: "¿Eliminar {name}?",
-                instead: "Archivar en su lugar",
                 failed: "No se pudo eliminar el grupo. Inténtalo de nuevo.",
             },
         },

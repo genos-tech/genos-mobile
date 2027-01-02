@@ -1920,17 +1920,15 @@ export const en = {
             delete: {
                 open: "Delete group",
                 title: "Delete this group?",
-                body: "The group disappears for everyone in it. Notes written in this chat are kept, either way.",
-                soft: "Delete",
-                softHint:
-                    "Hides the group from everyone. Nothing is erased, so it can still be recovered.",
+                body: "It disappears for everyone in it. Nothing is erased, so it can be brought back. Notes written in this chat are kept.",
+                soft: "Delete for everyone",
+                forGood: "Delete permanently…",
                 hard: "Delete permanently",
                 hardHint:
                     "Erases every message, reply, reaction, pin and file in this group. This cannot be undone.",
                 confirm: "Type “{name}” to delete it",
                 /** The title, once the group’s name is known. */
                 named: "Delete {name}?",
-                instead: "Archive instead",
                 failed: "Couldn’t delete the group. Please try again.",
             },
         },

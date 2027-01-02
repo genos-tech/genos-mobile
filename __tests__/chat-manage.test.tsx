@@ -393,7 +393,7 @@ test("deleted so that it can be brought back: the sheet goes, then the page", as
     );
     await settle();
     await fireEvent.press(button("Delete group"));
-    await fireEvent.press(button("Delete"));
+    await fireEvent.press(button("Delete for everyone"));
     await settle();
     expect(server.asked).toEqual(["delete /api/v3/channels/c1/ soft"]);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
@@ -407,9 +407,8 @@ test("deleted so that it can be brought back: the sheet goes, then the page", as
 test("deleting for good wants the group's name", async () => {
     const server = serve();
     await sheet();
-    expect(screen.getByRole("radio", { name: "Delete" })).toBeSelected();
     expect(screen.queryByLabelText("Type “Design review” to delete it")).toBeNull();
-    await fireEvent.press(screen.getByRole("radio", { name: "Delete permanently" }));
+    await fireEvent.press(button("Delete permanently…"));
     const go = () => button("Delete permanently");
     expect(go()).toBeDisabled();
     const field = screen.getByLabelText("Type “Design review” to delete it");
@@ -426,29 +425,19 @@ test("a group that could not be deleted: the sheet stays, with what was typed", 
     const server = serve();
     await sheet();
     server.fails = new ApiError("server", 500);
-    await fireEvent.press(button("Delete"));
+    await fireEvent.press(button("Delete for everyone"));
     await settle();
     expect(screen.getByText("Couldn’t delete the group. Please try again.")).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
-test("instead of deleting it can be archived, unless it is", async () => {
+test("the way back from deleting for good, and no other way to end it here", async () => {
     serve();
-    await render(
-        <>
-            <ChatProfileScreen id="c1" />
-            <DeleteGroupScreen id="c1" />
-        </>
-    );
-    await settle();
-    await fireEvent.press(button("Delete group"));
-    await fireEvent.press(button("Archive instead"));
-    await settle();
-    expect(alert.mock.calls[0]![0]).toBe("Archive this group?");
-    await screen.unmount();
-    serve("me", "viewer", { archived: true });
     await sheet();
-    expect(noButton("Archive instead")).toBeNull();
+    expect(noButton(/Archive/)).toBeNull();
+    await fireEvent.press(button("Delete permanently…"));
+    await fireEvent.press(button("Back"));
+    expect(button("Delete for everyone")).toBeEnabled();
 });
 
 const form = async () => {

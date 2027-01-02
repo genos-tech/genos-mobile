@@ -1943,17 +1943,14 @@ export const fr: Messages = {
             delete: {
                 open: "Supprimer le groupe",
                 title: "Supprimer ce groupe ?",
-                body: "Le groupe disparaît pour tous ses membres. Les notes écrites dans cette discussion sont conservées dans les deux cas.",
-                soft: "Supprimer",
-                softHint:
-                    "Masque le groupe pour tout le monde. Rien n’est effacé, il reste donc récupérable.",
+                body: "Il disparaît pour tous ses membres. Rien n’est effacé, il peut donc être rétabli. Les notes écrites dans cette discussion sont conservées.",
+                soft: "Supprimer pour tous",
+                forGood: "Supprimer définitivement…",
                 hard: "Supprimer définitivement",
                 hardHint:
                     "Efface tous les messages, réponses, réactions, épingles et fichiers de ce groupe. Cette action est irréversible.",
                 confirm: "Saisissez « {name} » pour le supprimer",
-                /** The title, once the group’s name is known. */
                 named: "Supprimer {name} ?",
-                instead: "Archiver à la place",
                 failed: "Impossible de supprimer le groupe. Veuillez réessayer.",
             },
         },

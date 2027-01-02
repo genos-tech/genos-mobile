@@ -1,4 +1,7 @@
-/** The two ways to delete a group, and what each takes. The one that is for good wants its name. */
+/**
+ * One question: delete this group for everyone? It can be brought back. Deleting it for good is a
+ * small line under it, and wants the group's name.
+ */
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -12,7 +15,6 @@ import { ThemedText } from "@/components/themed-text";
 import { useDataState } from "@/features/data/data";
 import { Problem } from "@/features/people/problem";
 import { useSaving } from "@/features/people/use-my-profile";
-import { Card, ChoiceRow } from "@/features/safety/sheet-parts";
 import { useMessages } from "@/i18n";
 import { haptics } from "@/platform/haptics";
 import { useTestPress } from "@/platform/test-press";
@@ -22,8 +24,6 @@ import { format } from "@shared/format";
 
 import { answerDelete } from "./delete-group";
 import { useChatProfile } from "./use-chat-profile";
-
-const MODES: DeleteMode[] = ["soft", "hard"];
 
 export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () => void }) {
     const t = useMessages();
@@ -35,7 +35,7 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
     const admin = state.status === "ready" ? state.data.chatAdmin : null;
     const { answer } = useChatProfile(id);
     // Once it is deleted the sheet stays as it is until it is gone.
-    const [last, setLast] = useState<{ title: string; archived: boolean } | null>(null);
+    const [last, setLast] = useState<{ title: string } | null>(null);
     if (answer && answer !== "gone" && answer.title !== last?.title) setLast(answer);
     // The one that can be taken back comes first each time.
     const [mode, setMode] = useState<DeleteMode>("soft");
@@ -56,11 +56,12 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
     };
     useTestPress("delete-group-hard", last ? () => choose("hard") : null, () => mode === "hard");
 
-    const close = (how: "deleted" | "archive" | null) => {
+    const close = (how: "deleted" | null) => {
         answerDelete(how);
         router.back();
     };
     const named = !!last && typed.trim() === last.title.trim();
+    const hard = mode === "hard";
     return (
         <KeyboardAwareScrollView
             keyboardShouldPersistTaps="handled"
@@ -77,27 +78,9 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                 <ThemedText variant="title" accessibilityRole="header">
                     {last ? format(said.named, { name: last.title.trim() }) : said.title}
                 </ThemedText>
-                <ThemedText variant="secondary">{said.body}</ThemedText>
+                <ThemedText variant="secondary">{hard ? said.hardHint : said.body}</ThemedText>
             </View>
-            <View accessibilityRole="radiogroup" accessibilityLabel={said.title}>
-                <Card>
-                    {MODES.map((one, index) => (
-                        <ChoiceRow
-                            key={one}
-                            first={index === 0}
-                            title={said[one]}
-                            hint={one === "soft" ? said.softHint : said.hardHint}
-                            chosen={mode === one}
-                            disabled={busy}
-                            onPress={() => {
-                                haptics.selection();
-                                choose(one);
-                            }}
-                        />
-                    ))}
-                </Card>
-            </View>
-            {mode === "hard" ? (
+            {hard ? (
                 <View>
                     <TextField
                         label={format(said.confirm, { name: last?.title.trim() ?? "" })}
@@ -117,7 +100,7 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                 title={said[mode]}
                 variant="destroy"
                 busy={busy}
-                disabled={!admin || !last || (mode === "hard" && !named)}
+                disabled={!admin || !last || (hard && !named)}
                 onPress={() =>
                     void run(
                         () => admin!.remove(id, mode),
@@ -128,15 +111,29 @@ export function DeleteGroupScreen({ id, onReady }: { id: string; onReady?: () =>
                     )
                 }
             />
-            {last && !last.archived ? (
+            {hard ? (
                 <Button
-                    title={said.instead}
-                    onSheet
+                    title={t.back}
+                    variant="link"
                     disabled={busy}
-                    onPress={() => close("archive")}
+                    onPress={() => choose("soft")}
                 />
-            ) : null}
-            <Button title={t.chat.cancel} variant="link" onPress={() => close(null)} />
+            ) : (
+                <>
+                    <Button
+                        title={t.chat.cancel}
+                        onSheet
+                        disabled={busy}
+                        onPress={() => close(null)}
+                    />
+                    <Button
+                        title={said.forGood}
+                        variant="link"
+                        disabled={busy}
+                        onPress={() => choose("hard")}
+                    />
+                </>
+            )}
         </KeyboardAwareScrollView>
     );
 }
