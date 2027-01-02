@@ -1748,7 +1748,7 @@ export const fr: Messages = {
     },
     person: {
         presence: {
-            name: "Statut en ligne",
+            name: "M’afficher comme",
             offline: "Hors ligne",
             alwaysOffline: "Toujours hors ligne",
         },
@@ -1769,7 +1769,7 @@ export const fr: Messages = {
         edit: "Modifier",
     },
     status: {
-        title: "Statut",
+        title: "Ce que je fais",
         empty: "Définir votre statut…",
         emoji: "Choisir un emoji",
         noEmoji: "Aucun emoji",

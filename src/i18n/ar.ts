@@ -1736,7 +1736,7 @@ export const ar: Messages = {
     },
     person: {
         presence: {
-            name: "حالة الاتصال",
+            name: "أظهر بحالة",
             offline: "غير متصل",
             alwaysOffline: "غير متصل دائمًا",
         },
@@ -1757,7 +1757,7 @@ export const ar: Messages = {
         edit: "تعديل",
     },
     status: {
-        title: "الحالة",
+        title: "ما أفعله الآن",
         empty: "اضبط حالتك…",
         emoji: "اختر رمزًا تعبيريًا",
         noEmoji: "بلا رمز تعبيري",

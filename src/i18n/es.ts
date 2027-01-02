@@ -1745,7 +1745,7 @@ export const es: Messages = {
     },
     person: {
         presence: {
-            name: "Estado en línea",
+            name: "Mostrarme como",
             offline: "Desconectado",
             alwaysOffline: "Siempre desconectado",
         },
@@ -1766,7 +1766,7 @@ export const es: Messages = {
         edit: "Editar",
     },
     status: {
-        title: "Estado",
+        title: "Lo que estoy haciendo",
         empty: "Define tu estado…",
         emoji: "Elige un emoji",
         noEmoji: "Sin emoji",

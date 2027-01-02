@@ -1736,7 +1736,7 @@ export const hi: Messages = {
     },
     person: {
         presence: {
-            name: "ऑनलाइन स्थिति",
+            name: "मुझे ऐसे दिखाएँ",
             offline: "ऑफलाइन",
             alwaysOffline: "हमेशा ऑफलाइन",
         },
@@ -1757,7 +1757,7 @@ export const hi: Messages = {
         edit: "संपादित करें",
     },
     status: {
-        title: "स्थिति",
+        title: "अभी का काम",
         empty: "अपनी स्थिति सेट करें…",
         emoji: "इमोजी चुनें",
         noEmoji: "कोई इमोजी नहीं",

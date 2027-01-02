@@ -1717,7 +1717,7 @@ export const ja: Messages = {
     },
     person: {
         presence: {
-            name: "オンライン状態",
+            name: "ほかの人への表示",
             offline: "オフライン",
             alwaysOffline: "常にオフライン",
         },
@@ -1738,7 +1738,7 @@ export const ja: Messages = {
         edit: "編集",
     },
     status: {
-        title: "ステータス",
+        title: "今していること",
         empty: "ステータスを設定…",
         emoji: "絵文字を選ぶ",
         noEmoji: "絵文字なし",

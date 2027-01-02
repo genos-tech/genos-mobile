@@ -109,7 +109,7 @@ describe("the status", () => {
         expect(screen.queryByText("Clear status")).toBeNull();
         await fireEvent.press(screen.getByLabelText("☕ Coffee Break"));
         expect(screen.getByLabelText("☕ Coffee Break")).toBeSelected();
-        const field = screen.getByLabelText("Status");
+        const field = screen.getByLabelText("What I’m doing");
         expect(field).toHaveProp("value", "Coffee Break");
         await fireEvent.changeText(field, "Coffee with Ben ");
         expect(screen.getByLabelText("☕ Coffee Break")).not.toBeSelected();
@@ -138,7 +138,7 @@ describe("the status", () => {
         });
         await render(<StatusScreen />);
         expect(screen.getByLabelText("🏡 WFH")).toBeSelected();
-        await fireEvent.changeText(screen.getByLabelText("Status"), "WFH today");
+        await fireEvent.changeText(screen.getByLabelText("What I’m doing"), "WFH today");
         await fireEvent.press(button("Save"));
         await settle();
         expect(save).toHaveBeenLastCalledWith({ status: "🏡 WFH today", statusUntil: until });
@@ -182,7 +182,7 @@ describe("the status", () => {
     test("an emoji that makes it too long is said before it is sent", async () => {
         await me();
         await render(<StatusScreen />);
-        await fireEvent.changeText(screen.getByLabelText("Status"), "a".repeat(50));
+        await fireEvent.changeText(screen.getByLabelText("What I’m doing"), "a".repeat(50));
         mockPick.mockResolvedValue("🌴");
         await fireEvent.press(screen.getByLabelText("Choose an emoji"));
         await settle();
@@ -194,19 +194,19 @@ describe("the status", () => {
     test("one that is over is not offered again", async () => {
         await me({ customStatus: "🏡 WFH", customStatusExpiry: "2020-01-01T00:00:00Z" });
         await render(<StatusScreen />);
-        expect(screen.getByLabelText("Status")).toHaveProp("value", "");
+        expect(screen.getByLabelText("What I’m doing")).toHaveProp("value", "");
         expect(screen.queryByText("Clear status")).toBeNull();
     });
 
     test("what was not saved stays, and it says why", async () => {
         await me();
         await render(<StatusScreen />);
-        await fireEvent.changeText(screen.getByLabelText("Status"), "At the dentist");
+        await fireEvent.changeText(screen.getByLabelText("What I’m doing"), "At the dentist");
         save.mockRejectedValueOnce(new ApiError("offline"));
         await fireEvent.press(button("Save"));
         await settle();
         expect(screen.getByText("No connection. Try again when you’re online.")).toBeOnTheScreen();
-        expect(screen.getByLabelText("Status")).toHaveProp("value", "At the dentist");
+        expect(screen.getByLabelText("What I’m doing")).toHaveProp("value", "At the dentist");
         expect(mockRouter.back).not.toHaveBeenCalled();
         await fireEvent.press(button("Save"));
         await settle();

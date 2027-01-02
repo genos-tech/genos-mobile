@@ -1725,7 +1725,7 @@ export const en = {
     /** The page of one person of the team. */
     person: {
         presence: {
-            name: "Online status",
+            name: "Show me as",
             offline: "Offline",
             alwaysOffline: "Always offline",
         },
@@ -1744,7 +1744,7 @@ export const en = {
     },
     /** What others see next to one's name, and until when. */
     status: {
-        title: "Status",
+        title: "What I’m doing",
         empty: "Set your status…",
         emoji: "Choose an emoji",
         noEmoji: "No emoji",

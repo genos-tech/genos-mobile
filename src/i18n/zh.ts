@@ -1718,7 +1718,7 @@ export const zh: Messages = {
     },
     person: {
         presence: {
-            name: "在线状态",
+            name: "显示为",
             offline: "离线",
             alwaysOffline: "始终离线",
         },
@@ -1739,7 +1739,7 @@ export const zh: Messages = {
         edit: "编辑",
     },
     status: {
-        title: "状态",
+        title: "我在做什么",
         empty: "设置你的状态…",
         emoji: "选择表情",
         noEmoji: "无表情",
