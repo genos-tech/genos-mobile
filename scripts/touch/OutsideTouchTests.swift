@@ -29,7 +29,7 @@ final class OutsideTouchTests: LaunchingTestCase {
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the app opens")
 
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.launch()
+        launch(safari)
         safari.open(URL(string: "https://example.com/")!)
         XCTAssertTrue(any("Example Domain", in: safari).waitForExistence(timeout: 60), "the page")
         let share = safari.buttons["ShareButton"].firstMatch
@@ -46,7 +46,13 @@ final class OutsideTouchTests: LaunchingTestCase {
         }
         let genos = safari.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Genos'")).firstMatch
-        XCTAssertTrue(genos.waitForExistence(timeout: 30), "Genos is in the share sheet")
+        // The sheet draws its names first. On a busy runner its entries are not there for a finger,
+        // or for a test, until much later: a longer wait costs a green run nothing.
+        XCTAssertTrue(genos.waitForExistence(timeout: 180), "Genos is in the share sheet")
+        let hittable = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hittable == true"), object: genos)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [hittable], timeout: 60), .completed, "Genos can be tapped")
         sleep(1)
         picture("share-sheet")
         genos.tap()
@@ -64,14 +70,37 @@ final class OutsideTouchTests: LaunchingTestCase {
             String(describing: field.value ?? "").contains("https://example.com/"), "its field")
     }
 
+    /// Allows notifications. A tap on the question while it still comes in goes to the app behind
+    /// it: the question stays, Home only closes it, and no notification is sent.
+    func answerAlert() {
+        let allow = system.buttons["Allow"].firstMatch
+        guard allow.waitForExistence(timeout: 90) else { return }
+        for _ in 1...3 where allow.exists {
+            sleep(2)
+            allow.tap()
+            _ = allow.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(allow.exists, "the question about notifications is answered")
+        // Only now does the app ask for the notification: time for a slow runner to do that
+        // before the app is left.
+        sleep(10)
+    }
+
+    /// To the Home screen. A press that comes while something closes is lost.
+    func leaveApp() {
+        XCUIDevice.shared.press(.home)
+        if !app.wait(for: .runningBackground, timeout: 10), app.state == .runningForeground {
+            XCUIDevice.shared.press(.home)
+        }
+    }
+
     func testANotificationIsAnswered() {
         app.launchArguments = ["-genosTestSession", "1", "-genosTestPress", "notification"]
         launch(app)
-        let allow = system.buttons["Allow"].firstMatch
-        if allow.waitForExistence(timeout: 90) { allow.tap() }
-        XCUIDevice.shared.press(.home)
+        answerAlert()
+        leaveApp()
         let banner = any("Can you open the museum tomorrow?", in: system)
-        XCTAssertTrue(banner.waitForExistence(timeout: 30), "the notification")
+        XCTAssertTrue(banner.waitForExistence(timeout: 60), "the notification")
         banner.press(forDuration: 1.5)
         // With one answer to give, the system opens its field at once.
         let send = system.buttons["Send"].firstMatch
