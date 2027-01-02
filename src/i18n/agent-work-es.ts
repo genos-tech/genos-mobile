@@ -4,7 +4,7 @@ import type { Strings } from "./types";
 
 export const agentWorkEs: Strings<typeof agentWorkEn> = {
     updates: "Novedades",
-    tab: "Trabajo del agente",
+    tab: "Trabajo de la IA",
     needsYou: "Te necesitan",
     activeNow: "Activas ahora",
     finished: "Terminadas",
@@ -30,7 +30,7 @@ export const agentWorkEs: Strings<typeof agentWorkEn> = {
     pickedUpByApp: "Recogida por tu app de IA {time}",
     openTask: "Abrir tarea",
     quiet: "Aquí aparece en qué trabajan tus apps de IA.",
-    loadFailed: "No se pudo cargar el trabajo del agente",
+    loadFailed: "No se pudo cargar el trabajo de la IA",
     loadFailedBody: "Genos no respondió. No se ha perdido nada.",
     offlineBody: "Estás sin conexión. Aparecerá aquí cuando te conectes.",
     offline: "Sin conexión. A fecha de {time}",

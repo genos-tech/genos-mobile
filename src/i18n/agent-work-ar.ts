@@ -4,7 +4,7 @@ import type { Strings } from "./types";
 
 export const agentWorkAr: Strings<typeof agentWorkEn> = {
     updates: "المستجدات",
-    tab: "عمل الوكيل",
+    tab: "عمل الذكاء الاصطناعي",
     needsYou: "بانتظارك",
     activeNow: "نشطة الآن",
     finished: "المنتهية",
@@ -30,7 +30,7 @@ export const agentWorkAr: Strings<typeof agentWorkEn> = {
     pickedUpByApp: "جلبها تطبيق الذكاء الاصطناعي لديك {time}",
     openTask: "فتح المهمة",
     quiet: "يظهر هنا ما تعمل عليه تطبيقات الذكاء الاصطناعي لديك.",
-    loadFailed: "تعذّر تحميل عمل الوكيل",
+    loadFailed: "تعذّر تحميل عمل الذكاء الاصطناعي",
     loadFailedBody: "لم يستجب Genos. لم يُفقد شيء.",
     offlineBody: "أنت غير متصل. سيظهر هنا عند الاتصال.",
     offline: "غير متصل. حتى {time}",

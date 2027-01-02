@@ -4,7 +4,7 @@ import type { Strings } from "./types";
 
 export const agentWorkZh: Strings<typeof agentWorkEn> = {
     updates: "动态",
-    tab: "代理工作",
+    tab: "AI 工作",
     needsYou: "需要你处理",
     activeNow: "正在进行",
     finished: "已完成",
@@ -30,7 +30,7 @@ export const agentWorkZh: Strings<typeof agentWorkEn> = {
     pickedUpByApp: "你的 AI 应用已取走 {time}",
     openTask: "打开任务",
     quiet: "你的 AI 应用正在处理的工作会显示在这里。",
-    loadFailed: "无法加载代理工作",
+    loadFailed: "无法加载 AI 工作",
     loadFailedBody: "Genos 没有响应。内容没有丢失。",
     offlineBody: "当前离线。连接后会显示在这里。",
     offline: "离线。截至 {time}",
